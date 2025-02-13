@@ -37,7 +37,9 @@ dependencies:
   cupertino_icons: 1.0.8
   flutter_overlay_window: ^0.4.5
   image: ^4.5.2
-  image_picker: ^1.0.7
+  image_picker: ^1.1.2
+  flutter_image_card_info:
+    path: ./flutter_image_card_info
 
 dev_dependencies:
   flutter_test:

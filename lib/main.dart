@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'package:get/get.dart';
+import 'package:flutter_overlay_window/flutter_overlay_window.dart';
+import 'pages/home_page.dart';
+import 'pages/help_page.dart';
+import 'pages/profile_page.dart';
 
 // 添加卡牌数据模型
 class CardInfo {
@@ -57,107 +60,68 @@ void main() {
   runApp(const MyApp());
 }
 
-class MyApp extends StatefulWidget {
+class MyApp extends StatelessWidget {
   const MyApp({super.key});
-
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
-
-class _MyAppState extends State<MyApp> {
-  final isOverlayActive = false.obs;
-
-  Future<void> toggleOverlay() async {
-    if (!await FlutterOverlayWindow.isPermissionGranted()) {
-      await FlutterOverlayWindow.requestPermission();
-    } else {
-      if (await FlutterOverlayWindow.isActive()) {
-        FlutterOverlayWindow.closeOverlay();
-        isOverlayActive.value = false;
-      } else {
-        FlutterOverlayWindow.showOverlay(
-          enableDrag: false,
-          overlayTitle: AppConst.appName,
-          overlayContent: "展示记牌器",
-          flag: OverlayFlag.focusPointer,
-          visibility: NotificationVisibility.visibilityPublic,
-          positionGravity: PositionGravity.left,
-          height: AppConst.overlayHeight.toInt(),
-          alignment: OverlayAlignment.bottomLeft,
-          startPosition: const OverlayPosition(0, 0),
-        );
-        isOverlayActive.value = true;
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
       debugShowCheckedModeBanner: false,
-      home: Scaffold(
-        appBar: AppBar(title: const Text(AppConst.appName)),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Obx(() => Container(
-                    width: 200,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(30), // 圆角
-                      gradient: LinearGradient(
-                        // 渐变背景
-                        colors: [
-                          AppColors.primary,
-                          AppColors.primary.withOpacity(0.8),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withOpacity(0.5),
-                          spreadRadius: 2,
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(30),
-                        onTap: toggleOverlay,
-                        child: Center(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                isOverlayActive.value
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                                color: AppColors.white,
-                                size: 24,
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                isOverlayActive.value ? '关闭记牌器' : '开启记牌器',
-                                style: const TextStyle(
-                                  color: AppColors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  )),
-            ],
-          ),
+      theme: ThemeData(
+        primaryColor: const Color(0xFF1B9D89),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF1B9D89),
         ),
+      ),
+      home: const MainPage(),
+    );
+  }
+}
+
+class MainPage extends StatefulWidget {
+  const MainPage({super.key});
+
+  @override
+  State<MainPage> createState() => _MainPageState();
+}
+
+class _MainPageState extends State<MainPage> {
+  int _currentIndex = 1;
+  final List<Widget> _pages = [
+    const HelpPage(),
+    const HomePage(),
+    const ProfilePage(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('记牌器'),
+        centerTitle: true,
+      ),
+      body: _pages[_currentIndex],
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _currentIndex,
+        onTap: (index) {
+          setState(() {
+            _currentIndex = index;
+          });
+        },
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.help_outline),
+            label: '帮助',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.home),
+            label: '首页',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person_outline),
+            label: '我的',
+          ),
+        ],
       ),
     );
   }
@@ -204,12 +168,12 @@ class _OverlayWindowState extends State<OverlayWindow> {
         child: Container(
           width: 44,
           decoration: const BoxDecoration(
-            color: AppColors.primaryTransparent,
+            color: Color(0xCC1B9D89),
           ),
           child: const Center(
             child: Icon(
               Icons.visibility,
-              color: AppColors.white,
+              color: Colors.white,
               size: 20,
             ),
           ),
@@ -224,7 +188,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
       child: Container(
         width: 23 * controller.cardListRx.length.toDouble() + 44.5,
         decoration: const BoxDecoration(
-          color: AppColors.primaryTransparent,
+          color: Color(0xCC1B9D89),
         ),
         child: Row(
           children: [
@@ -233,12 +197,12 @@ class _OverlayWindowState extends State<OverlayWindow> {
               child: Container(
                 width: 44,
                 decoration: const BoxDecoration(
-                  color: AppColors.primaryTransparent,
+                  color: Color(0xCC1B9D89),
                 ),
                 child: const Center(
                   child: Icon(
                     Icons.visibility_off,
-                    color: AppColors.white,
+                    color: Colors.white,
                     size: 20,
                   ),
                 ),
@@ -252,7 +216,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
                     margin: const EdgeInsets.symmetric(
                         horizontal: 0.5, vertical: 0.5),
                     decoration: const BoxDecoration(
-                      color: AppColors.white,
+                      color: Colors.white,
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -261,19 +225,19 @@ class _OverlayWindowState extends State<OverlayWindow> {
                         Text(
                           card.face,
                           style: const TextStyle(
-                            color: AppColors.black,
+                            color: Colors.black,
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                         Container(
                           height: 1,
-                          color: AppColors.divider,
+                          color: const Color(0xFFE0E0E0),
                         ),
                         Text(
                           card.count.toString(),
                           style: const TextStyle(
-                            color: AppColors.red,
+                            color: Colors.red,
                             fontSize: 10,
                           ),
                         )
