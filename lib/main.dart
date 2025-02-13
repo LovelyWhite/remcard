@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'dart:io';
 import 'pages/home_page.dart';
 import 'pages/help_page.dart';
 import 'pages/profile_page.dart';
@@ -11,25 +13,6 @@ class CardInfo {
   int count;
   CardInfo(this.face, this.count);
 }
-
-// 添加卡牌数据列表
-final List<CardInfo> cardList = [
-  CardInfo('B', 1),
-  CardInfo('S', 1),
-  CardInfo('2', 4),
-  CardInfo('A', 4),
-  CardInfo('K', 4),
-  CardInfo('Q', 4),
-  CardInfo('J', 4),
-  CardInfo('10', 4),
-  CardInfo('9', 4),
-  CardInfo('8', 4),
-  CardInfo('7', 4),
-  CardInfo('6', 4),
-  CardInfo('5', 4),
-  CardInfo('4', 4),
-  CardInfo('3', 4),
-];
 
 class AppConst {
   static const String appName = '记牌器';
@@ -57,6 +40,7 @@ void overlayMain() {
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  Get.put(MainPageController()); // 初始化 MainPageController
   runApp(const MyApp());
 }
 
@@ -69,6 +53,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         primaryColor: const Color(0xFF1B9D89),
+        scaffoldBackgroundColor: const Color(0xFFF5F5F3),
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF1B9D89),
         ),
@@ -86,7 +71,7 @@ class MainPage extends StatefulWidget {
 }
 
 class _MainPageState extends State<MainPage> {
-  int _currentIndex = 1;
+  final controller = Get.find<MainPageController>();
   final List<Widget> _pages = [
     const HelpPage(),
     const HomePage(),
@@ -98,167 +83,109 @@ class _MainPageState extends State<MainPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('记牌器'),
-        centerTitle: true,
-      ),
-      body: _pages[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.help_outline),
-            label: '帮助',
+        centerTitle: false,
+        backgroundColor: const Color(0xFFF5F5F3),
+        elevation: 0, // 移除阴影
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('权限管理'),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.camera_alt_outlined),
+                        title: const Text('相机权限'),
+                        trailing: TextButton(
+                          child: const Text('设置'),
+                          onPressed: () {
+                            openAppSettings();
+                            Navigator.pop(context);
+                          },
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.window_outlined),
+                        title: const Text('悬浮窗权限'),
+                        trailing: TextButton(
+                          child: const Text('设置'),
+                          onPressed: () async {
+                            if (!await FlutterOverlayWindow
+                                .isPermissionGranted()) {
+                              await FlutterOverlayWindow.requestPermission();
+                            }
+                            Navigator.pop(context);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      child: const Text('关闭'),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: '首页',
+          IconButton(
+            icon: const Icon(Icons.exit_to_app),
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('退出应用'),
+                  content: const Text('确定要退出应用吗？'),
+                  actions: [
+                    TextButton(
+                      child: const Text('取消'),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                    TextButton(
+                      child: const Text('确定'),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        exit(0);
+                      },
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            label: '我的',
-          ),
+          const SizedBox(width: 8),
         ],
       ),
-    );
-  }
-}
-
-class OverlayController extends GetxController {
-  final isVisible = true.obs;
-  final cardListRx = <CardInfo>[].obs;
-
-  @override
-  void onInit() {
-    super.onInit();
-    cardListRx.value = cardList;
-  }
-
-  void toggleOverlay() {
-    isVisible.value = !isVisible.value;
-  }
-
-  void updateCardCount(String face, int count) {
-    final cardIndex = cardListRx.indexWhere((card) => card.face == face);
-    if (cardIndex != -1) {
-      cardListRx[cardIndex].count = count;
-      cardListRx.refresh();
-    }
-  }
-}
-
-class OverlayWindow extends StatefulWidget {
-  const OverlayWindow({super.key});
-
-  @override
-  State<OverlayWindow> createState() => _OverlayWindowState();
-}
-
-class _OverlayWindowState extends State<OverlayWindow> {
-  final controller = Get.put(OverlayController());
-
-  Widget _buildMinimizedOverlay() {
-    return Align(
-      alignment: Alignment.bottomLeft,
-      child: GestureDetector(
-        onTap: controller.toggleOverlay,
-        child: Container(
-          width: 44,
-          decoration: const BoxDecoration(
-            color: Color(0xCC1B9D89),
-          ),
-          child: const Center(
-            child: Icon(
-              Icons.visibility,
-              color: Colors.white,
-              size: 20,
+      body: Obx(() => _pages[controller.currentIndex]),
+      bottomNavigationBar: Obx(
+        () => BottomNavigationBar(
+          currentIndex: controller.currentIndex,
+          backgroundColor: Colors.white,
+          selectedItemColor: const Color(0xFF1B9D89),
+          unselectedItemColor: Colors.grey,
+          onTap: controller.changePage,
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.help_outline),
+              label: '帮助',
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFullOverlay() {
-    return Align(
-      alignment: Alignment.bottomLeft,
-      child: Container(
-        width: 23 * controller.cardListRx.length.toDouble() + 44.5,
-        decoration: const BoxDecoration(
-          color: Color(0xCC1B9D89),
-        ),
-        child: Row(
-          children: [
-            GestureDetector(
-              onTap: controller.toggleOverlay,
-              child: Container(
-                width: 44,
-                decoration: const BoxDecoration(
-                  color: Color(0xCC1B9D89),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.visibility_off,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-              ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home),
+              label: '首页',
             ),
-            Row(
-              children: [
-                for (var card in controller.cardListRx)
-                  Container(
-                    width: 22,
-                    margin: const EdgeInsets.symmetric(
-                        horizontal: 0.5, vertical: 0.5),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Text(
-                          card.face,
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Container(
-                          height: 1,
-                          color: const Color(0xFFE0E0E0),
-                        ),
-                        Text(
-                          card.count.toString(),
-                          style: const TextStyle(
-                            color: Colors.red,
-                            fontSize: 10,
-                          ),
-                        )
-                      ],
-                    ),
-                  ),
-              ],
-            )
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline),
+              label: '我的',
+            ),
           ],
         ),
       ),
     );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() => SizedBox(
-        width: cardList.length * 22,
-        height: AppConst.overlayHeight,
-        child: controller.isVisible.value
-            ? _buildFullOverlay()
-            : _buildMinimizedOverlay()));
   }
 }
