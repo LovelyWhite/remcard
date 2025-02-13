@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'recharge_view.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
   Widget _buildUserInfo() {
     return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
       padding: const EdgeInsets.all(16),
-      color: Colors.white,
       child: Row(
         children: [
           // 头像
@@ -98,15 +103,19 @@ class ProfilePage extends StatelessWidget {
 
   Widget _buildVipInfo() {
     return Container(
-      margin: const EdgeInsets.only(top: 12),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       padding: const EdgeInsets.all(16),
-      color: Colors.white,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Image.asset(
-                'assets/images/vip_icon.png', // 需要添加VIP图标
+                'assets/images/vip_icon.png',
                 width: 20,
                 height: 20,
                 errorBuilder: (context, error, stackTrace) => const Icon(
@@ -143,6 +152,7 @@ class ProfilePage extends StatelessWidget {
           Row(
             children: [
               const Expanded(
+                flex: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -165,8 +175,9 @@ class ProfilePage extends StatelessWidget {
                 ),
               ),
               const Expanded(
+                flex: 4,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
                       '全部',
@@ -186,10 +197,19 @@ class ProfilePage extends StatelessWidget {
                   ],
                 ),
               ),
-              Container(
+            ],
+          ),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerRight,
+            child: InkWell(
+              onTap: () {
+                Get.to(() => const RechargeView());
+              },
+              child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 8,
+                  horizontal: 32,
+                  vertical: 10,
                 ),
                 decoration: BoxDecoration(
                   color: const Color(0xFF1B9D89),
@@ -199,11 +219,12 @@ class ProfilePage extends StatelessWidget {
                   '充值',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 14,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ],
       ),
@@ -211,25 +232,32 @@ class ProfilePage extends StatelessWidget {
   }
 
   Widget _buildMenuItem(String title, IconData icon, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(
         color: Colors.white,
-        child: Row(
-          children: [
-            Icon(icon, color: Colors.black87, size: 20),
-            const SizedBox(width: 12),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 16,
-                color: Colors.black87,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Icon(icon, color: Colors.black87, size: 20),
+              const SizedBox(width: 12),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  color: Colors.black87,
+                ),
               ),
-            ),
-            const Spacer(),
-            const Icon(Icons.chevron_right, color: Colors.grey),
-          ],
+              const Spacer(),
+              const Icon(Icons.chevron_right, color: Colors.grey),
+            ],
+          ),
         ),
       ),
     );
@@ -240,14 +268,13 @@ class ProfilePage extends StatelessWidget {
     return SingleChildScrollView(
       child: Column(
         children: [
+          const SizedBox(height: 10),
           _buildUserInfo(),
           _buildVipInfo(),
-          const SizedBox(height: 12),
           _buildMenuItem('分享给朋友', Icons.share_outlined, () {}),
-          const Divider(height: 1),
           _buildMenuItem('联系客服', Icons.headset_mic_outlined, () {}),
-          const Divider(height: 1),
           _buildMenuItem('设置', Icons.settings_outlined, () {}),
+          const SizedBox(height: 16),
         ],
       ),
     );
