@@ -1,6 +1,22 @@
 const router = require('express').Router();
 const jwt = require('jsonwebtoken');
 const User = require('../models/user');
+const authenticateToken = require('../utils/auth_middleware');
+
+// 获取用户信息
+router.get('/user-info', authenticateToken, async (req, res) => {
+  try {
+    res.json({
+      user: {
+        id: req.user._id,
+        username: req.user.username,
+        vipExpireDate: req.user.vipExpireDate
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ message: '服务器错误', error: error.message });
+  }
+});
 
 // 注册
 router.post('/register', async (req, res) => {

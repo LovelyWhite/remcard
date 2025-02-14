@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_image_card_info/flutter_image_card_info.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../controllers/user_controller.dart';
 import 'help_page.dart';
 
 class MainPageController extends GetxController {
@@ -194,6 +195,27 @@ class _HomePageState extends State<HomePage> {
   FlutterImageCardInfo? _cardInfo = FlutterImageCardInfo();
   final ImagePicker _picker = ImagePicker();
 
+  @override
+  void initState() {
+    super.initState();
+    _getUserInfo();
+  }
+
+  Future<void> _getUserInfo() async {
+    final userController = Get.find<UserController>();
+    if (userController.isLoggedIn) {
+      try {
+        await userController.getUserInfo();
+      } catch (e) {
+        Get.snackbar(
+          '提示',
+          '获取用户信息失败',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
+    }
+  }
+
   Widget _buildQuestionItem(String title, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
@@ -237,6 +259,30 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> toggleOverlay() async {
+    final userController = Get.find<UserController>();
+    
+    // 检查是否登录
+    if (!userController.isLoggedIn) {
+      Get.snackbar(
+        '提示',
+        '请先登录',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
+    // 检查会员是否到期
+    final now = DateTime.now();
+    final vipExpireDate = userController.vipExpireDate;
+    if (vipExpireDate == null || vipExpireDate.isBefore(now)) {
+      Get.snackbar(
+        '提示',
+        '您的会员已到期，请续费',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
     if (!await FlutterOverlayWindow.isPermissionGranted()) {
       await FlutterOverlayWindow.requestPermission();
     } else {

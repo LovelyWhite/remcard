@@ -1,11 +1,13 @@
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dio/dio.dart';
 
 class UserController extends GetxController {
   final _isLoggedIn = false.obs;
   final _username = ''.obs;
   final _userId = ''.obs;
   final _vipExpireDate = Rxn<DateTime>();
+  final _dio = Dio(BaseOptions(baseUrl: 'http://10.0.0.199:3000/api'));
 
   bool get isLoggedIn => _isLoggedIn.value;
   String get username => _username.value;
@@ -56,5 +58,45 @@ class UserController extends GetxController {
     _userId.value = '';
     _vipExpireDate.value = null;
     _isLoggedIn.value = false;
+  }
+
+  Future<void> login(String username, String password) async {
+    try {
+      final response = await _dio.post('/auth/login', data: {
+        'username': username,
+        'password': password,
+      });
+
+      final token = response.data['token'];
+      final user = response.data['user'];
+      
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('token', token);
+      setUserInfo(user);
+      
+      Get.back();
+      Get.snackbar('成功', '登录成功');
+    } catch (e) {
+      Get.snackbar('错误', '登录失败：${e.toString()}');
+    }
+  }
+
+  Future<void> getUserInfo() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token');
+      if (token == null) {
+        return;
+      }
+
+      _dio.options.headers['Authorization'] = 'Bearer $token';
+      final response = await _dio.get('/auth/user-info');
+      
+      if (response.data['user'] != null) {
+        setUserInfo(response.data['user']);
+      }
+    } catch (e) {
+      rethrow;
+    }
   }
 } 

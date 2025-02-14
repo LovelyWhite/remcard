@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import '../controllers/user_controller.dart';
 import '../services/auth_service.dart';
 import 'login_page.dart';
@@ -125,10 +126,42 @@ class ProfilePage extends StatelessWidget {
 
   Widget _buildVipInfo() {
     final userController = Get.find<UserController>();
+    final isRefreshing = false.obs;
 
     return Obx(() {
       final isLoggedIn = userController.isLoggedIn;
       final vipExpireDate = userController.vipExpireDate;
+      final now = DateTime.now();
+      final isExpired = vipExpireDate == null || vipExpireDate.isBefore(now);
+      final dateFormatter = DateFormat('yyyy-MM-dd HH:mm:ss');
+
+      String getExpiryText() {
+        if (vipExpireDate == null) return '未开通';
+        final formattedDate = dateFormatter.format(vipExpireDate);
+        return isExpired ? '$formattedDate(已到期)' : formattedDate;
+      }
+
+      Future<void> handleRefresh() async {
+        if (!isLoggedIn || isRefreshing.value) return;
+        
+        isRefreshing.value = true;
+        try {
+          await userController.getUserInfo();
+          Get.snackbar(
+            '提示',
+            '刷新成功',
+            snackPosition: SnackPosition.BOTTOM,
+          );
+        } catch (e) {
+          Get.snackbar(
+            '提示',
+            '刷新失败',
+            snackPosition: SnackPosition.BOTTOM,
+          );
+        } finally {
+          isRefreshing.value = false;
+        }
+      }
 
       return Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -162,11 +195,34 @@ class ProfilePage extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                const Text(
-                  '刷新',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.grey,
+                GestureDetector(
+                  onTap: handleRefresh,
+                  child: Row(
+                    children: [
+                      if (isRefreshing.value)
+                        const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.grey),
+                          ),
+                        )
+                      else
+                        const Icon(
+                          Icons.refresh,
+                          size: 14,
+                          color: Colors.grey,
+                        ),
+                      const SizedBox(width: 4),
+                      const Text(
+                        '刷新',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -175,31 +231,27 @@ class ProfilePage extends StatelessWidget {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  const Expanded(
-                    flex: 3,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '已购游戏记牌',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey,
-                          ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '已购游戏记牌',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey,
                         ),
-                        SizedBox(height: 8),
-                        Text(
-                          '会员到期时间',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey,
-                          ),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        '会员到期时间',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                   Expanded(
-                    flex: 4,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -212,10 +264,11 @@ class ProfilePage extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          vipExpireDate?.toString() ?? '未开通',
-                          style: const TextStyle(
+                          maxLines: 1,
+                          getExpiryText(),
+                          style: TextStyle(
                             fontSize: 14,
-                            color: Colors.red,
+                            color: isExpired ? Colors.red : Colors.black,
                           ),
                         ),
                       ],
