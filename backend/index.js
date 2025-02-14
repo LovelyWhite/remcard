@@ -3,6 +3,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const authRoutes = require('./routes/auth');
+const membershipRoutes = require('./routes/membership');
 
 const app = express();
 
@@ -17,6 +18,7 @@ mongoose.connect(process.env.MONGODB_URI)
 
 // 路由
 app.use('/api/auth', authRoutes);
+app.use('/api/membership', membershipRoutes);
 
 // 错误处理中间件
 app.use((err, req, res, next) => {
