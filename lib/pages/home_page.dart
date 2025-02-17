@@ -1,11 +1,16 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_image_card_info/flutter_image_card_info.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:screen_capture_plugin/screen_capture_plugin.dart';
 import '../controllers/user_controller.dart';
-import 'help_page.dart';
+import 'dart:async';
+import 'dart:io';
 
 class MainPageController extends GetxController {
   final _currentIndex = 1.obs;
@@ -46,6 +51,7 @@ final List<CardInfo> cardList = [
 class OverlayController extends GetxController {
   final isVisible = true.obs;
   final cardListRx = <CardInfo>[].obs;
+  final screenShot = Rxn<Uint8List>();
 
   @override
   void onInit() {
@@ -53,10 +59,16 @@ class OverlayController extends GetxController {
     cardListRx.value = cardList;
   }
 
+  @override
+  void onClose() {
+    screenShot.value = null;
+    super.onClose();
+  }
+
   void toggleOverlay() {
     if (!isVisible.value) {
       FlutterOverlayWindow.resizeOverlay(
-          23 * cardListRx.length + 45, 45, false);
+          23 * cardListRx.length + 145, 145, false);
     } else {
       FlutterOverlayWindow.resizeOverlay(45, 45, false);
     }
@@ -68,6 +80,14 @@ class OverlayController extends GetxController {
     if (cardIndex != -1) {
       cardListRx[cardIndex].count = count;
       cardListRx.refresh();
+    }
+  }
+
+  void updateScreenshot(Uint8List imageBytes) {
+    try {
+      screenShot.value = imageBytes;
+    } catch (e) {
+      print('更新截图失败: $e');
     }
   }
 }
@@ -193,12 +213,22 @@ class _HomePageState extends State<HomePage> {
   final isOverlayActive = false.obs;
   final isLoading = false.obs;
   FlutterImageCardInfo? _cardInfo = FlutterImageCardInfo();
+  final screenShot = Rxn<Uint8List>();
   final ImagePicker _picker = ImagePicker();
+  Timer? _captureTimer;
 
   @override
   void initState() {
     super.initState();
     _getUserInfo();
+  }
+
+  @override
+  void dispose() {
+    _captureTimer?.cancel();
+    ScreenCapturePlugin.stopScreenCapture();
+    screenShot.value = null;
+    super.dispose();
   }
 
   Future<void> _getUserInfo() async {
@@ -258,38 +288,37 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  void updateScreenshot(Uint8List imageBytes) {
+    if (mounted) {
+      screenShot.value = imageBytes;
+    }
+  }
+
   Future<void> toggleOverlay() async {
     final userController = Get.find<UserController>();
-    
-    // 检查是否登录
-    if (!userController.isLoggedIn) {
-      Get.snackbar(
-        '提示',
-        '请先登录',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-      return;
-    }
-
-    // 检查会员是否到期
-    final now = DateTime.now();
-    final vipExpireDate = userController.vipExpireDate;
-    if (vipExpireDate == null || vipExpireDate.isBefore(now)) {
-      Get.snackbar(
-        '提示',
-        '您的会员已到期，请续费',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-      return;
-    }
-
-    if (!await FlutterOverlayWindow.isPermissionGranted()) {
-      await FlutterOverlayWindow.requestPermission();
+    if (await FlutterOverlayWindow.isActive()) {
+      _captureTimer?.cancel();
+      FlutterOverlayWindow.closeOverlay();
+      ScreenCapturePlugin.stopScreenCapture();
+      screenShot.value = null;
+      isOverlayActive.value = false;
     } else {
-      if (await FlutterOverlayWindow.isActive()) {
-        FlutterOverlayWindow.closeOverlay();
-        isOverlayActive.value = false;
-      } else {
+      // 检查存储权限
+      if (await Permission.storage.isDenied) {
+        await Permission.storage.request();
+      }
+
+      if (!await FlutterOverlayWindow.isPermissionGranted()) {
+        await FlutterOverlayWindow.requestPermission();
+      }
+
+      var started = await ScreenCapturePlugin.startScreenCapture(
+        interval: 0.5,
+        onCapture: (imageBytes) async {
+          updateScreenshot(imageBytes);
+        },
+      );
+      if (started) {
         FlutterOverlayWindow.showOverlay(
           enableDrag: false,
           overlayTitle: "记牌器",
@@ -304,11 +333,6 @@ class _HomePageState extends State<HomePage> {
         isOverlayActive.value = true;
       }
     }
-  }
-
-  Future<void> recognizeImageFromCamera() async {
-    final String? result = await _cardInfo?.recognizeImage("test.jpg");
-    print('result: $result');
   }
 
   @override
@@ -425,6 +449,19 @@ class _HomePageState extends State<HomePage> {
                         _buildGameItem('上海斗地主'),
                       ],
                     ),
+                    Obx(() => screenShot.value != null
+                        ? Container(
+                            width: 100,
+                            height: 100,
+                            margin: const EdgeInsets.all(0.5),
+                            child: Image.memory(
+                              screenShot.value!,
+                              fit: BoxFit.contain,
+                              width: 100,
+                              height: 100,
+                            ),
+                          )
+                        : const SizedBox(width: 100, height: 100)),
                   ],
                 ),
               ),
