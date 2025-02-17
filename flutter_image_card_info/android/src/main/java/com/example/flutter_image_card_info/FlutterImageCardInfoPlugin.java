@@ -39,19 +39,30 @@ public class FlutterImageCardInfoPlugin implements FlutterPlugin, MethodCallHand
     if (call.method.equals("getPlatformVersion")) {
       result.success("Android " + android.os.Build.VERSION.RELEASE);
     } else if (call.method.equals("recognizeImage")) {
-      String imagePath = call.argument("imagePath");
       try {
         String modelFile = AssetHelper.assetFilePath(context, "phonePokerOCR_model.dat");
         recognizerLock = nativeLib.InitRecognizer(modelFile);
-        Bitmap srcBitmap = BitmapFactory.decodeFile(imagePath);
-        if (srcBitmap == null) {
-          result.error("IMAGE_ERROR", "Failed to load image from path: " + imagePath, null);
+
+        byte[] imageData = call.argument("imageData");
+        if (imageData == null) {
+          result.error("IMAGE_ERROR", "Image data is null", null);
           return;
         }
+
+        Bitmap srcBitmap = BitmapFactory.decodeByteArray(imageData, 0, imageData.length);
+        if (srcBitmap == null) {
+          result.error("IMAGE_ERROR", "Failed to decode image data", null);
+          return;
+        }
+
         String recognitionResult = nativeLib.RecognizerNativeLibCallByBitmap(srcBitmap, recognizerLock);
         nativeLib.ReleaseRecognizer(recognizerLock);
+        srcBitmap.recycle();
         result.success(recognitionResult);
       } catch (Exception e) {
+        if (recognizerLock != 0) {
+          nativeLib.ReleaseRecognizer(recognizerLock);
+        }
         result.error("RECOGNITION_ERROR", e.getMessage(), null);
       }
     } else {

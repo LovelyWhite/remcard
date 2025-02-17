@@ -2,13 +2,30 @@ export 'flutter_image_card_info_platform_interface.dart';
 export 'flutter_image_card_info_method_channel.dart';
 
 import 'flutter_image_card_info_platform_interface.dart';
+import 'dart:async';
+import 'dart:typed_data';
+import 'package:flutter/services.dart';
 
 class FlutterImageCardInfo {
-  Future<String?> getPlatformVersion() {
-    return FlutterImageCardInfoPlatform.instance.getPlatformVersion();
+  static const MethodChannel _channel = MethodChannel('flutter_image_card_info');
+
+  static Future<String?> getPlatformVersion() async {
+    final String? version = await _channel.invokeMethod('getPlatformVersion');
+    return version;
   }
 
-  Future<String?> recognizeImage(String imagePath) {
-    return FlutterImageCardInfoPlatform.instance.recognizeImage(imagePath);
+  /// 识别图像
+  /// [imageData] 图像数据（JPEG格式的Uint8List）
+  /// 返回识别结果字符串
+  static Future<String?> recognizeImage(Uint8List imageData) async {
+    try {
+      final String? result = await _channel.invokeMethod('recognizeImage', {
+        'imageData': imageData,
+      });
+      return result;
+    } on PlatformException catch (e) {
+      print('Failed to recognize image: ${e.message}');
+      return null;
+    }
   }
 }

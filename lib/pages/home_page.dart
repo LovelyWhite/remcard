@@ -1,16 +1,12 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'package:get/get.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:flutter_image_card_info/flutter_image_card_info.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:screen_capture_plugin/screen_capture_plugin.dart';
 import '../controllers/user_controller.dart';
 import 'dart:async';
-import 'dart:io';
 
 class MainPageController extends GetxController {
   final _currentIndex = 1.obs;
@@ -67,8 +63,7 @@ class OverlayController extends GetxController {
 
   void toggleOverlay() {
     if (!isVisible.value) {
-      FlutterOverlayWindow.resizeOverlay(
-          23 * cardListRx.length + 145, 145, false);
+      FlutterOverlayWindow.resizeOverlay(23 * 15 + 145, 45, false);
     } else {
       FlutterOverlayWindow.resizeOverlay(45, 45, false);
     }
@@ -128,7 +123,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
     return Align(
       alignment: Alignment.bottomLeft,
       child: Container(
-        width: 23 * controller.cardListRx.length + 45,
+        width: 23 * 15 + 45,
         decoration: const BoxDecoration(
           color: Color(0xCC1B9D89),
         ),
@@ -212,9 +207,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final isOverlayActive = false.obs;
   final isLoading = false.obs;
-  FlutterImageCardInfo? _cardInfo = FlutterImageCardInfo();
   final screenShot = Rxn<Uint8List>();
-  final ImagePicker _picker = ImagePicker();
   Timer? _captureTimer;
 
   @override
@@ -279,9 +272,9 @@ class _HomePageState extends State<HomePage> {
       ),
       child: Text(
         title,
-        style: TextStyle(
+        style: const TextStyle(
           fontSize: 16,
-          color: const Color(0xFF1B9D89),
+          color: Color(0xFF1B9D89),
           fontWeight: FontWeight.w500,
         ),
       ),
@@ -295,7 +288,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> toggleOverlay() async {
-    final userController = Get.find<UserController>();
     if (await FlutterOverlayWindow.isActive()) {
       _captureTimer?.cancel();
       FlutterOverlayWindow.closeOverlay();
@@ -315,7 +307,9 @@ class _HomePageState extends State<HomePage> {
       var started = await ScreenCapturePlugin.startScreenCapture(
         interval: 0.5,
         onCapture: (imageBytes) async {
-          updateScreenshot(imageBytes);
+          // updateScreenshot(imageBytes);
+          final String? result =
+              await FlutterImageCardInfo.recognizeImage(imageBytes);
         },
       );
       if (started) {
@@ -461,7 +455,7 @@ class _HomePageState extends State<HomePage> {
                               height: 100,
                             ),
                           )
-                        : const SizedBox(width: 100, height: 100)),
+                        : const SizedBox(width: 1, height: 0)),
                   ],
                 ),
               ),
