@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
@@ -5,6 +8,7 @@ import 'package:get/get.dart';
 import 'package:flutter_image_card_info/flutter_image_card_info.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:screen_capture_plugin/screen_capture_plugin.dart';
+import 'package:path_provider/path_provider.dart';
 import '../controllers/user_controller.dart';
 import 'dart:async';
 
@@ -63,9 +67,9 @@ class OverlayController extends GetxController {
 
   void toggleOverlay() {
     if (!isVisible.value) {
-      FlutterOverlayWindow.resizeOverlay(23 * 15 + 145, 45, false);
+      FlutterOverlayWindow.resizeOverlay(23 * 15 + 45, 45, true);
     } else {
-      FlutterOverlayWindow.resizeOverlay(45, 45, false);
+      FlutterOverlayWindow.resizeOverlay(45, 45, true);
     }
     isVisible.value = !isVisible.value;
   }
@@ -123,7 +127,6 @@ class _OverlayWindowState extends State<OverlayWindow> {
     return Align(
       alignment: Alignment.bottomLeft,
       child: Container(
-        width: 23 * 15 + 45,
         decoration: const BoxDecoration(
           color: Color(0xCC1B9D89),
         ),
@@ -145,44 +148,49 @@ class _OverlayWindowState extends State<OverlayWindow> {
                 ),
               ),
             ),
-            Row(
-              children: [
-                for (var card in controller.cardListRx)
-                  Container(
-                    width: 22,
-                    margin: const EdgeInsets.symmetric(
-                        horizontal: 0.5, vertical: 0.5),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Text(
-                          card.face,
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var card in controller.cardListRx)
+                      Container(
+                        width: 22,
+                        margin: const EdgeInsets.symmetric(
+                            horizontal: 0.5, vertical: 0.5),
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
                         ),
-                        Container(
-                          height: 1,
-                          color: const Color(0xFFE0E0E0),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Text(
+                              card.face,
+                              style: const TextStyle(
+                                color: Colors.black,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Container(
+                              height: 1,
+                              color: const Color(0xFFE0E0E0),
+                            ),
+                            Text(
+                              card.count.toString(),
+                              style: const TextStyle(
+                                color: Colors.red,
+                                fontSize: 14,
+                              ),
+                            )
+                          ],
                         ),
-                        Text(
-                          card.count.toString(),
-                          style: const TextStyle(
-                            color: Colors.red,
-                            fontSize: 10,
-                          ),
-                        )
-                      ],
-                    ),
-                  ),
-              ],
-            )
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -207,6 +215,12 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final isOverlayActive = false.obs;
   final isLoading = false.obs;
+  final List<String> resultList = [];
+  String down = "";
+  String up = "";
+  String left = "";
+  String right = "";
+  String my = "";
   final screenShot = Rxn<Uint8List>();
   Timer? _captureTimer;
 
@@ -294,10 +308,50 @@ class _HomePageState extends State<HomePage> {
       ScreenCapturePlugin.stopScreenCapture();
       screenShot.value = null;
       isOverlayActive.value = false;
+
+      // 保存结果到文件
+      if (resultList.isNotEmpty) {
+        try {
+          // 使用应用专属目录
+          final directory = await getApplicationDocumentsDirectory();
+          final remCardDir = Directory('${directory.path}/rem_card');
+          if (!await remCardDir.exists()) {
+            await remCardDir.create(recursive: true);
+          }
+          final file = File(
+              '${remCardDir.path}/card_records_${DateTime.now().millisecondsSinceEpoch}.json');
+
+          await file.writeAsString(
+              jsonEncode({
+                'records': resultList,
+                'timestamp': DateTime.now().toIso8601String(),
+              }),
+              mode: FileMode.writeOnly);
+
+          // 清空结果数组
+          resultList.clear();
+          print('保存记录成功' + file.path);
+        } catch (e) {
+          print('保存记录失败: $e');
+        }
+      }
     } else {
       // 检查存储权限
-      if (await Permission.storage.isDenied) {
-        await Permission.storage.request();
+      if (Platform.isAndroid) {
+        final status = await Permission.storage.status;
+        if (!status.isGranted) {
+          final result = await Permission.storage.request();
+          if (!result.isGranted) {
+            Get.snackbar(
+              '错误',
+              '需要存储权限才能保存记录',
+              snackPosition: SnackPosition.BOTTOM,
+              backgroundColor: Colors.red,
+              colorText: Colors.white,
+            );
+            return;
+          }
+        }
       }
 
       if (!await FlutterOverlayWindow.isPermissionGranted()) {
@@ -307,20 +361,30 @@ class _HomePageState extends State<HomePage> {
       var started = await ScreenCapturePlugin.startScreenCapture(
         interval: 0.5,
         onCapture: (imageBytes) async {
-          // updateScreenshot(imageBytes);
           final String? result =
               await FlutterImageCardInfo.recognizeImage(imageBytes);
+          resultList.add(result ?? "");
+          if (result == null || result.isEmpty) {
+            return;
+          }
+
+          try {
+            final jsonResult = jsonDecode(result);
+            print("result: $jsonResult");
+          } catch (e) {
+            print('解析结果失败: $e');
+          }
         },
       );
       if (started) {
-        FlutterOverlayWindow.showOverlay(
-          enableDrag: false,
+        await FlutterOverlayWindow.showOverlay(
           overlayTitle: "记牌器",
           overlayContent: "展示记牌器",
-          flag: OverlayFlag.focusPointer,
+          enableDrag: true,
           visibility: NotificationVisibility.visibilityPublic,
-          positionGravity: PositionGravity.left,
           height: 130,
+          width: 130 * (22 * 15 + 45) ~/ 45,
+          positionGravity: PositionGravity.left,
           alignment: OverlayAlignment.bottomLeft,
           startPosition: const OverlayPosition(0, 0),
         );
