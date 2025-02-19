@@ -33,6 +33,7 @@ class AppColors {
 @pragma('vm:entry-point')
 void overlayMain() {
   WidgetsFlutterBinding.ensureInitialized();
+  Get.put(OverlayController()); // 初始化 OverlayController
   runApp(const MaterialApp(
     debugShowCheckedModeBanner: false,
     home: OverlayWindow(),

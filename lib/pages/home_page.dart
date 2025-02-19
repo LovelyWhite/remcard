@@ -7,10 +7,12 @@ import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'package:get/get.dart';
 import 'package:flutter_image_card_info/flutter_image_card_info.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:rem_card/utils/card_utils.dart';
 import 'package:screen_capture_plugin/screen_capture_plugin.dart';
 import 'package:path_provider/path_provider.dart';
 import '../controllers/user_controller.dart';
 import 'dart:async';
+import '../utils/isolate_util.dart';
 
 class MainPageController extends GetxController {
   final _currentIndex = 1.obs;
@@ -22,41 +24,34 @@ class MainPageController extends GetxController {
   }
 }
 
-// 添加卡牌数据模型
-class CardInfo {
-  final String face;
-  int count;
-  CardInfo(this.face, this.count);
-}
-
-// 添加卡牌数据列表
-final List<CardInfo> cardList = [
-  CardInfo('B', 1),
-  CardInfo('S', 1),
-  CardInfo('2', 4),
-  CardInfo('A', 4),
-  CardInfo('K', 4),
-  CardInfo('Q', 4),
-  CardInfo('J', 4),
-  CardInfo('10', 4),
-  CardInfo('9', 4),
-  CardInfo('8', 4),
-  CardInfo('7', 4),
-  CardInfo('6', 4),
-  CardInfo('5', 4),
-  CardInfo('4', 4),
-  CardInfo('3', 4),
-];
+final Map<String, int> initCardCount = {
+  'W': 1,
+  'w': 1,
+  '2': 4,
+  'A': 4,
+  'K': 4,
+  'Q': 4,
+  'J': 4,
+  '10': 4,
+  '9': 4,
+  '8': 4,
+  '7': 4,
+  '6': 4,
+  '5': 4,
+  '4': 4,
+  '3': 4,
+};
 
 class OverlayController extends GetxController {
   final isVisible = true.obs;
-  final cardListRx = <CardInfo>[].obs;
+
+  final cardCountMapRx = Map.from(initCardCount).obs;
   final screenShot = Rxn<Uint8List>();
 
   @override
   void onInit() {
     super.onInit();
-    cardListRx.value = cardList;
+    _setupMessageListener();
   }
 
   @override
@@ -75,11 +70,21 @@ class OverlayController extends GetxController {
   }
 
   void updateCardCount(String face, int count) {
-    final cardIndex = cardListRx.indexWhere((card) => card.face == face);
-    if (cardIndex != -1) {
-      cardListRx[cardIndex].count = count;
-      cardListRx.refresh();
+    cardCountMapRx[face] = count;
+    cardCountMapRx.refresh();
+  }
+
+  void init() {
+    cardCountMapRx.value = Map.from(initCardCount);
+    cardCountMapRx.refresh();
+  }
+
+  void subtractCardCount(String face, int count) {
+    cardCountMapRx[face] = cardCountMapRx[face]! - count;
+    if (cardCountMapRx[face]! < 0) {
+      cardCountMapRx[face] = 0;
     }
+    cardCountMapRx.refresh();
   }
 
   void updateScreenshot(Uint8List imageBytes) {
@@ -88,6 +93,34 @@ class OverlayController extends GetxController {
     } catch (e) {
       print('更新截图失败: $e');
     }
+  }
+
+  void _setupMessageListener() {
+    FlutterOverlayWindow.overlayListener.listen((event) {
+      if (event == null) return;
+      try {
+        final Map<String, dynamic> message = event as Map<String, dynamic>;
+        if (message['type'] == 'card_update') {
+          final Map<String, dynamic> data =
+              message['data'] as Map<String, dynamic>;
+          data.forEach((key, value) {
+            updateCardCount(key, value as int);
+          });
+        }
+        if (message['type'] == 'subtract_card') {
+          final Map<String, dynamic> data =
+              message['data'] as Map<String, dynamic>;
+          data.forEach((key, value) {
+            subtractCardCount(key, value as int);
+          });
+        }
+        if (message['type'] == 'init_card_count') {
+          init();
+        }
+      } catch (e) {
+        print('处理悬浮窗消息失败: $e');
+      }
+    });
   }
 }
 
@@ -99,7 +132,7 @@ class OverlayWindow extends StatefulWidget {
 }
 
 class _OverlayWindowState extends State<OverlayWindow> {
-  final controller = Get.put(OverlayController());
+  final controller = Get.find<OverlayController>();
 
   Widget _buildMinimizedOverlay() {
     return Align(
@@ -153,7 +186,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (var card in controller.cardListRx)
+                    for (var card in controller.cardCountMapRx.entries)
                       Container(
                         width: 22,
                         margin: const EdgeInsets.symmetric(
@@ -166,7 +199,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Text(
-                              card.face,
+                              card.key,
                               style: const TextStyle(
                                 color: Colors.black,
                                 fontSize: 14,
@@ -178,7 +211,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
                               color: const Color(0xFFE0E0E0),
                             ),
                             Text(
-                              card.count.toString(),
+                              card.value.toString(),
                               style: const TextStyle(
                                 color: Colors.red,
                                 fontSize: 14,
@@ -216,26 +249,40 @@ class _HomePageState extends State<HomePage> {
   final isOverlayActive = false.obs;
   final isLoading = false.obs;
   final List<String> resultList = [];
-  String down = "";
-  String up = "";
-  String left = "";
-  String right = "";
-  String my = "";
+  String myString = "";
+  String upString = "";
+  String downString = "";
+  String leftString = "";
+  String rightString = "";
   final screenShot = Rxn<Uint8List>();
   Timer? _captureTimer;
-
+  int recognizerLock = 0;
   @override
   void initState() {
     super.initState();
+    _initRecognizer();
     _getUserInfo();
   }
 
   @override
   void dispose() {
     _captureTimer?.cancel();
+    _releaseRecognizer();
     ScreenCapturePlugin.stopScreenCapture();
     screenShot.value = null;
     super.dispose();
+  }
+
+  Future<void> _initRecognizer() async {
+    recognizerLock = await FlutterImageCardInfo.initRecognizer();
+    if (recognizerLock == 0) {
+      print("初始化失败");
+      return;
+    }
+  }
+
+  Future<void> _releaseRecognizer() async {
+    await FlutterImageCardInfo.releaseRecognizer(recognizerLock);
   }
 
   Future<void> _getUserInfo() async {
@@ -301,14 +348,45 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> toggleOverlay() async {
+  void _parseResult(String result) {
+    if (result.isEmpty) {
+      return;
+    }
+    try {
+      final jsonResult = jsonDecode(result);
+      if (myString.isEmpty && jsonResult['my'].isNotEmpty) {
+        print("gameStart");
+        myString = jsonResult['my'];
+        IsolateUtil.subtractCardUpdate(myString, "my");
+      }
+      if (jsonResult['up'].isNotEmpty && upString != jsonResult['up']) {
+        upString = jsonResult['up'];
+        IsolateUtil.subtractCardUpdate(upString, "up");
+      } else if (jsonResult['down'].isNotEmpty &&
+          downString != jsonResult['down']) {
+        downString = jsonResult['down'];
+        IsolateUtil.subtractCardUpdate(downString, "down");
+      } else if (jsonResult['left'].isNotEmpty &&
+          leftString != jsonResult['left']) {
+        leftString = jsonResult['left'];
+        IsolateUtil.subtractCardUpdate(leftString, "left");
+      } else if (jsonResult['right'].isNotEmpty &&
+          rightString != jsonResult['right']) {
+        rightString = jsonResult['right'];
+        IsolateUtil.subtractCardUpdate(rightString, "right");
+      }
+    } catch (e) {
+      print('解析结果失败: $e');
+    }
+  }
+
+  Future<void> _toggleOverlay() async {
     if (await FlutterOverlayWindow.isActive()) {
       _captureTimer?.cancel();
       FlutterOverlayWindow.closeOverlay();
       ScreenCapturePlugin.stopScreenCapture();
       screenShot.value = null;
       isOverlayActive.value = false;
-
       // 保存结果到文件
       if (resultList.isNotEmpty) {
         try {
@@ -320,15 +398,12 @@ class _HomePageState extends State<HomePage> {
           }
           final file = File(
               '${remCardDir.path}/card_records_${DateTime.now().millisecondsSinceEpoch}.json');
-
           await file.writeAsString(
               jsonEncode({
                 'records': resultList,
                 'timestamp': DateTime.now().toIso8601String(),
               }),
               mode: FileMode.writeOnly);
-
-          // 清空结果数组
           resultList.clear();
           print('保存记录成功' + file.path);
         } catch (e) {
@@ -361,19 +436,10 @@ class _HomePageState extends State<HomePage> {
       var started = await ScreenCapturePlugin.startScreenCapture(
         interval: 0.5,
         onCapture: (imageBytes) async {
-          final String? result =
-              await FlutterImageCardInfo.recognizeImage(imageBytes);
+          final String? result = await FlutterImageCardInfo.recognizeImage(
+              imageBytes, recognizerLock);
           resultList.add(result ?? "");
-          if (result == null || result.isEmpty) {
-            return;
-          }
-
-          try {
-            final jsonResult = jsonDecode(result);
-            print("result: $jsonResult");
-          } catch (e) {
-            print('解析结果失败: $e');
-          }
+          _parseResult(result ?? "");
         },
       );
       if (started) {
@@ -389,6 +455,7 @@ class _HomePageState extends State<HomePage> {
           startPosition: const OverlayPosition(0, 0),
         );
         isOverlayActive.value = true;
+        IsolateUtil.initCardCount();
       }
     }
   }
@@ -529,7 +596,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       floatingActionButton: GestureDetector(
-        onTap: toggleOverlay,
+        onTap: _toggleOverlay,
         child: Container(
           width: 120,
           height: 120,

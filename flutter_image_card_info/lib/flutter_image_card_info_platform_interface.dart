@@ -1,4 +1,5 @@
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'dart:typed_data';
 
 import 'flutter_image_card_info_method_channel.dart';
 
@@ -27,7 +28,7 @@ abstract class FlutterImageCardInfoPlatform extends PlatformInterface {
     throw UnimplementedError('platformVersion() has not been implemented.');
   }
 
-  Future<String?> recognizeImage(String imagePath) {
+  Future<String?> recognizeImage(Uint8List imageData, int recognizerLock) {
     throw UnimplementedError('recognizeImage() has not been implemented.');
   }
 }

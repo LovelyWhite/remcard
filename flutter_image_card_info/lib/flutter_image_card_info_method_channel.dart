@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'dart:typed_data';
 
 import 'flutter_image_card_info_platform_interface.dart';
 
@@ -16,10 +17,13 @@ class MethodChannelFlutterImageCardInfo extends FlutterImageCardInfoPlatform {
   }
 
   @override
-  Future<String?> recognizeImage(String imagePath) async {
+  Future<String?> recognizeImage(Uint8List imageData, int recognizerLock) async {
     final result = await methodChannel.invokeMethod<String>(
       'recognizeImage',
-      {'imagePath': imagePath},
+      {
+        'imageData': imageData,
+        'recognizerLock': recognizerLock,
+      },
     );
     return result;
   }

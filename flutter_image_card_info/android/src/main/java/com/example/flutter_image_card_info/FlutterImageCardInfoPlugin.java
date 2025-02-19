@@ -20,8 +20,17 @@ public class FlutterImageCardInfoPlugin implements FlutterPlugin, MethodCallHand
   /// when the Flutter Engine is detached from the Activity
   private MethodChannel channel;
   private Context context;
-  private long recognizerLock = 0;
   private static final MainActivity nativeLib = new MainActivity();
+
+  private long initRecognizer(String modelFile) {
+    return nativeLib.InitRecognizer(modelFile);
+  }
+
+  private void releaseRecognizer(long recognizerLock) {
+    if (recognizerLock != 0) {
+      nativeLib.ReleaseRecognizer(recognizerLock);
+    }
+  }
 
   @Override
   public void onAttachedToEngine(@NonNull FlutterPluginBinding flutterPluginBinding) {
@@ -38,10 +47,33 @@ public class FlutterImageCardInfoPlugin implements FlutterPlugin, MethodCallHand
   public void onMethodCall(@NonNull MethodCall call, @NonNull Result result) {
     if (call.method.equals("getPlatformVersion")) {
       result.success("Android " + android.os.Build.VERSION.RELEASE);
-    } else if (call.method.equals("recognizeImage")) {
+    } else if (call.method.equals("initRecognizer")) {
       try {
         String modelFile = AssetHelper.assetFilePath(context, "phonePokerOCR_model.dat");
-        recognizerLock = nativeLib.InitRecognizer(modelFile);
+        long recognizerLock = nativeLib.InitRecognizer(modelFile);
+        result.success(recognizerLock);
+      } catch (Exception e) {
+        result.error("INIT_ERROR", e.getMessage(), null);
+      }
+    } else if (call.method.equals("releaseRecognizer")) {
+      try {
+        Long recognizerLock = call.argument("recognizerLock");
+        if (recognizerLock == null) {
+          result.error("RELEASE_ERROR", "Recognizer lock is null", null);
+          return;
+        }
+        nativeLib.ReleaseRecognizer(recognizerLock);
+        result.success(null);
+      } catch (Exception e) {
+        result.error("RELEASE_ERROR", e.getMessage(), null);
+      }
+    } else if (call.method.equals("recognizeImage")) {
+      try {
+        Long recognizerLock = call.argument("recognizerLock");
+        if (recognizerLock == null) {
+          result.error("RECOGNITION_ERROR", "Recognizer lock is null", null);
+          return;
+        }
 
         byte[] imageData = call.argument("imageData");
         if (imageData == null) {
@@ -56,13 +88,9 @@ public class FlutterImageCardInfoPlugin implements FlutterPlugin, MethodCallHand
         }
 
         String recognitionResult = nativeLib.RecognizerNativeLibCallByBitmap(srcBitmap, recognizerLock);
-        nativeLib.ReleaseRecognizer(recognizerLock);
         srcBitmap.recycle();
         result.success(recognitionResult);
       } catch (Exception e) {
-        if (recognizerLock != 0) {
-          nativeLib.ReleaseRecognizer(recognizerLock);
-        }
         result.error("RECOGNITION_ERROR", e.getMessage(), null);
       }
     } else {

@@ -14,13 +14,39 @@ class FlutterImageCardInfo {
     return version;
   }
 
+  /// 初始化识别器
+  /// 返回识别器锁
+  static Future<int> initRecognizer() async {
+    try {
+      final int recognizerLock = await _channel.invokeMethod('initRecognizer');
+      return recognizerLock;
+    } on PlatformException catch (e) {
+      print('Failed to initialize recognizer: ${e.message}');
+      return 0;
+    }
+  }
+
+  /// 释放识别器
+  /// [recognizerLock] 识别器锁
+  static Future<void> releaseRecognizer(int recognizerLock) async {
+    try {
+      await _channel.invokeMethod('releaseRecognizer', {
+        'recognizerLock': recognizerLock,
+      });
+    } on PlatformException catch (e) {
+      print('Failed to release recognizer: ${e.message}');
+    }
+  }
+
   /// 识别图像
   /// [imageData] 图像数据（JPEG格式的Uint8List）
+  /// [recognizerLock] 识别器锁
   /// 返回识别结果字符串
-  static Future<String?> recognizeImage(Uint8List imageData) async {
+  static Future<String?> recognizeImage(Uint8List imageData, int recognizerLock) async {
     try {
       final String? result = await _channel.invokeMethod('recognizeImage', {
         'imageData': imageData,
+        'recognizerLock': recognizerLock,
       });
       return result;
     } on PlatformException catch (e) {
