@@ -85,7 +85,7 @@ class _MainPageState extends State<MainPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('记牌器'),
+        title: const Text('好记性'),
         centerTitle: false,
         backgroundColor: const Color(0xFFF5F5F3),
         elevation: 0, // 移除阴影

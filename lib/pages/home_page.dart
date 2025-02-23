@@ -25,21 +25,21 @@ class MainPageController extends GetxController {
 }
 
 final Map<String, int> initCardCount = {
-  'W': 1,
-  'w': 1,
-  '2': 4,
-  'A': 4,
-  'K': 4,
-  'Q': 4,
-  'J': 4,
-  '10': 4,
-  '9': 4,
-  '8': 4,
-  '7': 4,
-  '6': 4,
-  '5': 4,
-  '4': 4,
-  '3': 4,
+  'W': 2,
+  'w': 2,
+  '2': 8,
+  'A': 8,
+  'K': 8,
+  'Q': 8,
+  'J': 8,
+  '10': 8,
+  '9': 8,
+  '8': 8,
+  '7': 8,
+  '6': 8,
+  '5': 8,
+  '4': 8,
+  '3': 8,
 };
 
 class OverlayController extends GetxController {
@@ -249,6 +249,7 @@ class _HomePageState extends State<HomePage> {
   final isOverlayActive = false.obs;
   final isLoading = false.obs;
   final List<String> resultList = [];
+  bool isGameStart = false;
   String myString = "";
   String upString = "";
   String downString = "";
@@ -354,10 +355,22 @@ class _HomePageState extends State<HomePage> {
     }
     try {
       final jsonResult = jsonDecode(result);
-      if (myString.isEmpty && jsonResult['my'].isNotEmpty) {
+      if (myString.isEmpty &&
+          jsonResult['my'].isNotEmpty &&
+          jsonResult['my'].length > 24) {
         print("gameStart");
         myString = jsonResult['my'];
         IsolateUtil.subtractCardUpdate(myString, "my");
+        isGameStart = true;
+      }
+      if (!isGameStart) {
+        return;
+      }
+      if (jsonResult['my'].isEmpty && myString.isNotEmpty) {
+        myString = "";
+        isGameStart = false;
+        IsolateUtil.initCardCount();
+        print("gameEnd");
       }
       if (jsonResult['up'].isNotEmpty && upString != jsonResult['up']) {
         upString = jsonResult['up'];
@@ -438,13 +451,14 @@ class _HomePageState extends State<HomePage> {
         onCapture: (imageBytes) async {
           final String? result = await FlutterImageCardInfo.recognizeImage(
               imageBytes, recognizerLock);
+          print("result: $result");
           resultList.add(result ?? "");
           _parseResult(result ?? "");
         },
       );
       if (started) {
         await FlutterOverlayWindow.showOverlay(
-          overlayTitle: "记牌器",
+          overlayTitle: "好记性",
           overlayContent: "展示记牌器",
           enableDrag: true,
           visibility: NotificationVisibility.visibilityPublic,
