@@ -1,12 +1,16 @@
-const router = require('express').Router()
-const jwt = require('jsonwebtoken')
-const Membership = require('../models/membership')
-const Purchase = require('../models/purchase')
-const User = require('../models/user')
-const authenticateToken = require('../utils/auth_middleware')
-const { AlipaySdk } = require('alipay-sdk')
-const fs = require('fs')
-const path = require('path')
+import express from 'express'
+import Membership from '../models/membership.js'
+import Purchase from '../models/purchase.js'
+import User from '../models/user.js'
+import authenticateToken from '../utils/auth_middleware.js'
+import { fileURLToPath } from 'url'
+import { dirname } from 'path'
+import { AlipaySdk } from 'alipay-sdk'
+import fs from 'fs'
+import path from 'path'
+const router = express.Router()
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = dirname(__filename)
 
 // 初始化支付宝SDK
 const alipaySdk = new AlipaySdk({
@@ -181,4 +185,4 @@ router.get('/purchases', authenticateToken, async (req, res) => {
   }
 })
 
-module.exports = router
+export default router

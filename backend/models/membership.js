@@ -1,25 +1,25 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose'
 
 const membershipSchema = new mongoose.Schema({
   name: {
     type: String,
     required: true,
-    unique: true
+    unique: true,
   },
   duration: {
-    type: Number,  // 会员时长（天数）
-    required: true
+    type: Number, // 会员时长（天数）
+    required: true,
   },
   price: {
     type: Number,
-    required: true
+    required: true,
   },
   isRecommended: {
     type: Boolean,
-    default: false
-  }
-});
+    default: false,
+  },
+})
 
-const Membership = mongoose.model('Membership', membershipSchema);
+const Membership = mongoose.model('Membership', membershipSchema)
 
-module.exports = Membership; 
+export default Membership

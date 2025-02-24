@@ -1,44 +1,44 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose'
 
 const purchaseSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    required: true,
   },
   membershipId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Membership',
-    required: true
+    required: true,
   },
   price: {
     type: Number,
-    required: true
+    required: true,
   },
   orderId: {
     type: String,
     required: true,
-    unique: true
+    unique: true,
   },
   alipayTradeNo: {
     type: String,
-    sparse: true
+    sparse: true,
   },
   status: {
     type: String,
     enum: ['pending', 'completed', 'failed'],
-    default: 'pending'
+    default: 'pending',
   },
   purchaseDate: {
     type: Date,
-    default: Date.now
+    default: Date.now,
   },
   expireDate: {
     type: Date,
-    required: true
-  }
-});
+    required: true,
+  },
+})
 
-const Purchase = mongoose.model('Purchase', purchaseSchema);
+const Purchase = mongoose.model('Purchase', purchaseSchema)
 
-module.exports = Purchase; 
+export default Purchase
