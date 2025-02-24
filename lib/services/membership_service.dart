@@ -1,42 +1,33 @@
-import 'package:dio/dio.dart';
-import '../utils/http_util.dart';
+import 'package:rem_card/utils/http_util.dart';
+import 'package:rem_card/models/membership.dart';
+import 'package:rem_card/models/purchase.dart';
 
 class MembershipService {
-  final HttpUtil _http = HttpUtil();
+  final _http = HttpUtil();
 
-  // 获取会员计划列表
-  Future<List<Map<String, dynamic>>> getMembershipPlans() async {
-    try {
-      final response = await _http.get('/membership/plans');
-      if (response.statusCode == 200) {
-        return List<Map<String, dynamic>>.from(response.data);
-      }
-      throw '获取会员计划失败';
-    } on DioException catch (e) {
-      throw e.response?.data['message'] ?? '网络错误，请稍后重试';
-    } catch (e) {
-      throw '获取会员计划失败: $e';
-    }
+  /// 获取会员计划列表
+  Future<List<Membership>> getMembershipPlans() async {
+    final response = await _http.get('/membership/plans');
+    return (response as List).map((json) => Membership.fromJson(json)).toList();
   }
 
-  // 购买会员
+  /// 购买会员
   Future<Map<String, dynamic>> purchaseMembership(String membershipId) async {
-    try {
-      final response = await _http.post(
-        '/membership/purchase',
-        data: {'membershipId': membershipId},
-      );
-      if (response.statusCode == 201) {
-        return response.data;
-      }
-      throw '购买失败';
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 401) {
-        throw '请先登录';
-      }
-      throw e.response?.data['message'] ?? '网络错误，请稍后重试';
-    } catch (e) {
-      throw '购买失败: $e';
-    }
+    final response = await _http.post('/membership/purchase', data: {
+      'membershipId': membershipId,
+    });
+    return response;
   }
-} 
+
+  /// 获取购买记录
+  Future<List<Purchase>> getPurchaseHistory() async {
+    final response = await _http.get('/membership/purchases');
+    return (response as List).map((json) => Purchase.fromJson(json)).toList();
+  }
+
+  /// 初始化会员计划（仅管理员使用）
+  Future<List<Membership>> initMembershipPlans() async {
+    final response = await _http.post('/membership/init');
+    return (response as List).map((json) => Membership.fromJson(json)).toList();
+  }
+}

@@ -6,6 +6,7 @@ import '../controllers/user_controller.dart';
 import '../services/auth_service.dart';
 import 'login_page.dart';
 import 'recharge_view.dart';
+import 'package:rem_card/utils/toast_util.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -143,21 +144,13 @@ class ProfilePage extends StatelessWidget {
 
       Future<void> handleRefresh() async {
         if (!isLoggedIn || isRefreshing.value) return;
-        
+
         isRefreshing.value = true;
         try {
-          await userController.getUserInfo();
-          Get.snackbar(
-            '提示',
-            '刷新成功',
-            snackPosition: SnackPosition.BOTTOM,
-          );
+          await userController.refreshUserInfo();
+          ToastUtil.success('刷新成功');
         } catch (e) {
-          Get.snackbar(
-            '提示',
-            '刷新失败',
-            snackPosition: SnackPosition.BOTTOM,
-          );
+          ToastUtil.error('刷新失败');
         } finally {
           isRefreshing.value = false;
         }
@@ -205,7 +198,8 @@ class ProfilePage extends StatelessWidget {
                           height: 12,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.grey),
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Colors.grey),
                           ),
                         )
                       else
@@ -369,7 +363,7 @@ class ProfilePage extends StatelessWidget {
 
     if (confirmed == true) {
       final authService = AuthService();
-      await authService.logout();
+      await authService.clearToken();
       await Get.find<UserController>().clearUserInfo();
     }
   }

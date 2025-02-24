@@ -1,63 +1,61 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../services/auth_service.dart';
 import '../controllers/user_controller.dart';
 
-class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+class LoginController extends GetxController {
+  final _isLogin = true.obs;
+  final _isLoading = false.obs;
+  final formKey = GlobalKey<FormState>();
+  final usernameController = TextEditingController();
+  final passwordController = TextEditingController();
 
-  @override
-  State<LoginPage> createState() => _LoginPageState();
-}
+  bool get isLogin => _isLogin.value;
+  bool get isLoading => _isLoading.value;
 
-class _LoginPageState extends State<LoginPage> {
-  final _formKey = GlobalKey<FormState>();
-  final _usernameController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _authService = AuthService();
-  final _userController = Get.find<UserController>();
-  bool _isLogin = true;
-  bool _isLoading = false;
+  void toggleLoginMode() {
+    _isLogin.value = !_isLogin.value;
+  }
 
-  Future<void> _submitForm() async {
-    if (_formKey.currentState!.validate()) {
-      setState(() => _isLoading = true);
-      
+  Future<void> submitForm() async {
+    if (formKey.currentState!.validate()) {
+      _isLoading.value = true;
       try {
-        final username = _usernameController.text;
-        final password = _passwordController.text;
-        
-        if (_isLogin) {
-          final response = await _authService.login(username, password);
-          await _userController.setUserInfo(response['user']);
-          Get.back(result: true);
+        final controller = Get.find<UserController>();
+        if (isLogin) {
+          await controller.login(
+            usernameController.text,
+            passwordController.text,
+          );
         } else {
-          final response = await _authService.register(username, password);
-          setState(() => _isLogin = true);
-          Get.snackbar(
-            '提示',
-            '注册成功，请登录',
-            snackPosition: SnackPosition.BOTTOM,
+          await controller.register(
+            usernameController.text,
+            passwordController.text,
           );
         }
-      } catch (e) {
-        Get.snackbar(
-          '错误',
-          e.toString(),
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red[100],
-        );
       } finally {
-        setState(() => _isLoading = false);
+        _isLoading.value = false;
       }
     }
   }
 
   @override
+  void onClose() {
+    usernameController.dispose();
+    passwordController.dispose();
+    super.onClose();
+  }
+}
+
+class LoginPage extends StatelessWidget {
+  const LoginPage({super.key});
+
+  @override
   Widget build(BuildContext context) {
+    final controller = Get.put(LoginController());
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isLogin ? '登录' : '注册'),
+        title: Obx(() => Text(controller.isLogin ? '登录' : '注册')),
         centerTitle: false,
         backgroundColor: const Color(0xFFF5F5F3),
         elevation: 0,
@@ -66,7 +64,7 @@ class _LoginPageState extends State<LoginPage> {
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Form(
-            key: _formKey,
+            key: controller.formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -80,7 +78,7 @@ class _LoginPageState extends State<LoginPage> {
                   child: Column(
                     children: [
                       TextFormField(
-                        controller: _usernameController,
+                        controller: controller.usernameController,
                         decoration: const InputDecoration(
                           labelText: '用户名',
                           border: OutlineInputBorder(),
@@ -97,7 +95,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
-                        controller: _passwordController,
+                        controller: controller.passwordController,
                         decoration: const InputDecoration(
                           labelText: '密码',
                           border: OutlineInputBorder(),
@@ -117,46 +115,45 @@ class _LoginPageState extends State<LoginPage> {
                       SizedBox(
                         width: double.infinity,
                         height: 48,
-                        child: ElevatedButton(
-                          onPressed: _isLoading ? null : _submitForm,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF1B9D89),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          child: _isLoading
-                              ? const SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor:
-                                        AlwaysStoppedAnimation<Color>(Colors.white),
-                                  ),
-                                )
-                              : Text(
-                                  _isLogin ? '登录' : '注册',
-                                  style: const TextStyle(fontSize: 16),
+                        child: Obx(() => ElevatedButton(
+                              onPressed: controller.isLoading
+                                  ? null
+                                  : controller.submitForm,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF1B9D89),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                        ),
+                              ),
+                              child: controller.isLoading
+                                  ? const SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                                Colors.white),
+                                      ),
+                                    )
+                                  : Text(
+                                      controller.isLogin ? '登录' : '注册',
+                                      style: const TextStyle(fontSize: 16),
+                                    ),
+                            )),
                       ),
                       const SizedBox(height: 16),
-                      TextButton(
-                        onPressed: _isLoading
-                            ? null
-                            : () {
-                                setState(() {
-                                  _isLogin = !_isLogin;
-                                });
-                              },
-                        child: Text(
-                          _isLogin ? '没有账号？点击注册' : '已有账号？点击登录',
-                          style: const TextStyle(
-                            color: Color(0xFF1B9D89),
-                          ),
-                        ),
-                      ),
+                      Obx(() => TextButton(
+                            onPressed: controller.isLoading
+                                ? null
+                                : controller.toggleLoginMode,
+                            child: Text(
+                              controller.isLogin ? '没有账号？点击注册' : '已有账号？点击登录',
+                              style: const TextStyle(
+                                color: Color(0xFF1B9D89),
+                              ),
+                            ),
+                          )),
                     ],
                   ),
                 ),
@@ -167,11 +164,4 @@ class _LoginPageState extends State<LoginPage> {
       ),
     );
   }
-
-  @override
-  void dispose() {
-    _usernameController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-} 
+}

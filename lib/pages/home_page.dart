@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import '../controllers/user_controller.dart';
 import 'dart:async';
 import '../utils/isolate_util.dart';
+import 'package:rem_card/utils/toast_util.dart';
 
 class MainPageController extends GetxController {
   final _currentIndex = 1.obs;
@@ -290,13 +291,9 @@ class _HomePageState extends State<HomePage> {
     final userController = Get.find<UserController>();
     if (userController.isLoggedIn) {
       try {
-        await userController.getUserInfo();
+        await userController.refreshUserInfo();
       } catch (e) {
-        Get.snackbar(
-          '提示',
-          '获取用户信息失败',
-          snackPosition: SnackPosition.BOTTOM,
-        );
+        ToastUtil.error('获取用户信息失败');
       }
     }
   }
@@ -430,13 +427,7 @@ class _HomePageState extends State<HomePage> {
         if (!status.isGranted) {
           final result = await Permission.storage.request();
           if (!result.isGranted) {
-            Get.snackbar(
-              '错误',
-              '需要存储权限才能保存记录',
-              snackPosition: SnackPosition.BOTTOM,
-              backgroundColor: Colors.red,
-              colorText: Colors.white,
-            );
+            ToastUtil.error('需要存储权限才能保存记录');
             return;
           }
         }

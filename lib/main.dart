@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fluwx/fluwx.dart';
 import 'package:get/get.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -44,6 +45,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   Get.put(MainPageController()); // 初始化 MainPageController
   Get.put(UserController()); // 初始化 UserController
+  _initFluwx();
   runApp(const MyApp());
 }
 
@@ -71,6 +73,17 @@ class MainPage extends StatefulWidget {
 
   @override
   State<MainPage> createState() => _MainPageState();
+}
+
+_initFluwx() async {
+  Fluwx fluwx = Fluwx();
+  await fluwx.registerApi(
+    appId: 'wxd930ea5d5a258f4f',
+    doOnAndroid: true,
+    doOnIOS: false,
+  );
+  var result = await fluwx.isWeChatInstalled;
+  debugPrint('WeChat is installed: $result');
 }
 
 class _MainPageState extends State<MainPage> {

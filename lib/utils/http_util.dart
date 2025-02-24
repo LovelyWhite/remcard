@@ -4,9 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class HttpUtil {
   static final HttpUtil _instance = HttpUtil._internal();
   late Dio dio;
-  
+
   factory HttpUtil() => _instance;
-  
+
   HttpUtil._internal() {
     BaseOptions options = BaseOptions(
       baseUrl: 'http://10.0.0.199:3000/api',
@@ -14,9 +14,9 @@ class HttpUtil {
       receiveTimeout: const Duration(seconds: 3),
       contentType: 'application/json; charset=utf-8',
     );
-    
+
     dio = Dio(options);
-    
+
     // 添加拦截器
     dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
@@ -36,52 +36,34 @@ class HttpUtil {
       },
     ));
   }
-  
+
   // GET 请求
-  Future<Response> get(
+  Future<dynamic> get(
     String path, {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    try {
-      return await dio.get(
-        path,
-        queryParameters: queryParameters,
-        options: options,
-      );
-    } catch (e) {
-      rethrow;
-    }
+    final response = await dio.get(
+      path,
+      queryParameters: queryParameters,
+      options: options,
+    );
+    return response.data;
   }
-  
+
   // POST 请求
-  Future<Response> post(
+  Future<dynamic> post(
     String path, {
     dynamic data,
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    try {
-      return await dio.post(
-        path,
-        data: data,
-        queryParameters: queryParameters,
-        options: options,
-      );
-    } catch (e) {
-      rethrow;
-    }
+    final response = await dio.post(
+      path,
+      data: data,
+      queryParameters: queryParameters,
+      options: options,
+    );
+    return response.data;
   }
-  
-  // 保存token
-  static Future<void> saveToken(String token) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('token', token);
-  }
-  
-  // 清除token
-  static Future<void> clearToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('token');
-  }
-} 
+}

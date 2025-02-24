@@ -1,18 +1,20 @@
 import 'package:get/get.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:dio/dio.dart';
+import 'package:rem_card/models/user.dart';
+import 'package:rem_card/services/auth_service.dart';
+import 'package:rem_card/utils/toast_util.dart';
 
 class UserController extends GetxController {
+  final _authService = AuthService();
+  final _user = Rxn<User>();
   final _isLoggedIn = false.obs;
-  final _username = ''.obs;
-  final _userId = ''.obs;
-  final _vipExpireDate = Rxn<DateTime>();
-  final _dio = Dio(BaseOptions(baseUrl: 'http://10.0.0.199:3000/api'));
 
+  User? get user => _user.value;
   bool get isLoggedIn => _isLoggedIn.value;
-  String get username => _username.value;
-  String get userId => _userId.value;
-  DateTime? get vipExpireDate => _vipExpireDate.value;
+  String get username => _user.value?.username ?? '';
+  String get userId => _user.value?.id ?? '';
+  DateTime? get vipExpireDate => _user.value?.vipExpireDate;
 
   @override
   void onInit() {
@@ -21,82 +23,80 @@ class UserController extends GetxController {
   }
 
   Future<void> checkLoginStatus() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token');
-    _isLoggedIn.value = token != null;
-    
-    if (_isLoggedIn.value) {
-      _username.value = prefs.getString('username') ?? '';
-      _userId.value = prefs.getString('userId') ?? '';
-      final expireDate = prefs.getString('vipExpireDate');
-      if (expireDate != null) {
-        _vipExpireDate.value = DateTime.parse(expireDate);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token');
+      _isLoggedIn.value = token != null;
+
+      if (_isLoggedIn.value) {
+        await refreshUserInfo();
       }
+    } catch (e) {
+      _isLoggedIn.value = false;
+      _user.value = null;
     }
   }
 
-  Future<void> setUserInfo(Map<String, dynamic> userInfo) async {
+  Future<void> setUserInfo(User user) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('username', userInfo['username']);
-    await prefs.setString('userId', userInfo['id']);
-    if (userInfo['vipExpireDate'] != null) {
-      await prefs.setString('vipExpireDate', userInfo['vipExpireDate']);
-      _vipExpireDate.value = DateTime.parse(userInfo['vipExpireDate']);
+    final userData = user.toJson();
+    await prefs.setString('username', userData['username']);
+    await prefs.setString('userId', userData['id']);
+    if (userData['vipExpireDate'] != null) {
+      await prefs.setString('vipExpireDate', userData['vipExpireDate']);
     }
-    _username.value = userInfo['username'];
-    _userId.value = userInfo['id'];
+    _user.value = user;
     _isLoggedIn.value = true;
   }
 
   Future<void> clearUserInfo() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('username');
-    await prefs.remove('userId');
-    await prefs.remove('vipExpireDate');
-    await prefs.remove('token');
-    _username.value = '';
-    _userId.value = '';
-    _vipExpireDate.value = null;
+    await _authService.clearToken();
+    _user.value = null;
     _isLoggedIn.value = false;
   }
 
   Future<void> login(String username, String password) async {
     try {
-      final response = await _dio.post('/auth/login', data: {
-        'username': username,
-        'password': password,
-      });
+      final result = await _authService.login(username, password);
 
-      final token = response.data['token'];
-      final user = response.data['user'];
-      
+      // 保存 token
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('token', token);
-      setUserInfo(user);
-      
+      await prefs.setString('token', result.token);
+
+      // 保存用户信息
+      await setUserInfo(result.user);
+
       Get.back();
-      Get.snackbar('成功', '登录成功');
+      ToastUtil.success('登录成功');
     } catch (e) {
-      Get.snackbar('错误', '登录失败：${e.toString()}');
+      ToastUtil.error('登录失败：${e.toString()}');
     }
   }
 
-  Future<void> getUserInfo() async {
+  Future<void> register(String username, String password) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('token');
-      if (token == null) {
-        return;
-      }
+      final result = await _authService.register(username, password);
 
-      _dio.options.headers['Authorization'] = 'Bearer $token';
-      final response = await _dio.get('/auth/user-info');
-      
-      if (response.data['user'] != null) {
-        setUserInfo(response.data['user']);
-      }
+      // 保存 token
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('token', result.token);
+
+      // 保存用户信息
+      await setUserInfo(result.user);
+
+      Get.back();
+      ToastUtil.success('注册成功');
     } catch (e) {
-      rethrow;
+      ToastUtil.error('注册失败：${e.toString()}');
     }
   }
-} 
+
+  Future<void> refreshUserInfo() async {
+    try {
+      final user = await _authService.getUserInfo();
+      await setUserInfo(user);
+    } catch (e) {
+      ToastUtil.error('刷新用户信息失败：${e.toString()}');
+    }
+  }
+}

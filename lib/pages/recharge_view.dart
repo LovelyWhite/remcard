@@ -1,78 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../services/membership_service.dart';
-import '../controllers/user_controller.dart';
+import 'package:rem_card/controllers/recharge_controller.dart';
+import 'package:rem_card/models/membership.dart';
 
-class RechargeView extends StatefulWidget {
+class RechargeView extends StatelessWidget {
   const RechargeView({super.key});
 
-  @override
-  State<RechargeView> createState() => _RechargeViewState();
-}
+  Widget _buildRechargeItem(Membership plan, RechargeController controller) {
+    final isRecommended = plan.isRecommended;
 
-class _RechargeViewState extends State<RechargeView> {
-  final _membershipService = MembershipService();
-  final _userController = Get.find<UserController>();
-  bool _isLoading = true;
-  List<Map<String, dynamic>> _membershipPlans = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadMembershipPlans();
-  }
-
-  Future<void> _loadMembershipPlans() async {
-    try {
-      final plans = await _membershipService.getMembershipPlans();
-      setState(() {
-        _membershipPlans = plans;
-        _isLoading = false;
-      });
-    } catch (e) {
-      Get.snackbar(
-        '错误',
-        e.toString(),
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red[100],
-      );
-      setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _handlePurchase(String membershipId) async {
-    try {
-      setState(() => _isLoading = true);
-      final result = await _membershipService.purchaseMembership(membershipId);
-      
-      // 更新用户信息
-      await _userController.setUserInfo({
-        'username': _userController.username,
-        'id': _userController.userId,
-        'vipExpireDate': result['expireDate'],
-      });
-
-      Get.back();
-      Get.snackbar(
-        '成功',
-        '购买成功',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    } catch (e) {
-      Get.snackbar(
-        '错误',
-        e.toString(),
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red[100],
-      );
-    } finally {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  Widget _buildRechargeItem(Map<String, dynamic> plan) {
-    final isRecommended = plan['isRecommended'] ?? false;
-    
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -94,7 +30,7 @@ class _RechargeViewState extends State<RechargeView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        plan['name'] ?? '',
+                        plan.name,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -102,36 +38,42 @@ class _RechargeViewState extends State<RechargeView> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '¥${plan['price']}',
+                        '¥${plan.price}',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: isRecommended ? const Color(0xFF1B9D89) : Colors.black87,
+                          color: isRecommended
+                              ? const Color(0xFF1B9D89)
+                              : Colors.black87,
                         ),
                       ),
                     ],
                   ),
                 ),
-                InkWell(
-                  onTap: _isLoading ? null : () => _handlePurchase(plan['_id']),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isRecommended ? const Color(0xFF1B9D89) : Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      '立即购买',
-                      style: TextStyle(
-                        color: isRecommended ? Colors.white : Colors.black87,
-                        fontSize: 14,
+                Obx(() => InkWell(
+                      onTap: controller.isLoading
+                          ? null
+                          : () => controller.handlePurchase(plan.id),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isRecommended
+                              ? const Color(0xFF1B9D89)
+                              : Colors.grey.shade200,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '立即购买',
+                          style: TextStyle(
+                            color: isRecommended ? Colors.white : Colors.black87,
+                            fontSize: 14,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
+                    )),
               ],
             ),
           ),
@@ -167,6 +109,8 @@ class _RechargeViewState extends State<RechargeView> {
 
   @override
   Widget build(BuildContext context) {
+    final controller = Get.put(RechargeController());
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('会员充值'),
@@ -174,12 +118,13 @@ class _RechargeViewState extends State<RechargeView> {
         backgroundColor: const Color(0xFFF5F5F3),
         elevation: 0,
       ),
-      body: _isLoading
+      body: Obx(() => controller.isLoading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                ..._membershipPlans.map((plan) => _buildRechargeItem(plan)),
+                ...controller.membershipPlans
+                    .map((plan) => _buildRechargeItem(plan, controller)),
                 const SizedBox(height: 16),
                 const Text(
                   '充值说明：\n'
@@ -193,7 +138,7 @@ class _RechargeViewState extends State<RechargeView> {
                   ),
                 ),
               ],
-            ),
+            )),
     );
   }
-} 
+}

@@ -1,18 +1,34 @@
-const router = require('express').Router();
-const jwt = require('jsonwebtoken');
-const Membership = require('../models/membership');
-const Purchase = require('../models/purchase');
-const User = require('../models/user');
-const authenticateToken = require('../utils/auth_middleware');
+const router = require('express').Router()
+const jwt = require('jsonwebtoken')
+const Membership = require('../models/membership')
+const Purchase = require('../models/purchase')
+const User = require('../models/user')
+const authenticateToken = require('../utils/auth_middleware')
+const { AlipaySdk } = require('alipay-sdk')
+const fs = require('fs')
+const path = require('path')
 
+// 初始化支付宝SDK
+const alipaySdk = new AlipaySdk({
+  appId: '2021005122642569',
+  privateKey: fs.readFileSync(
+    path.join(__dirname, '../certs/private-key.pem'),
+    'ascii'
+  ),
+  // 设置支付宝公钥
+  alipayPublicKey: fs.readFileSync(
+    path.join(__dirname, '../certs/alipay-public-key.pem'),
+    'ascii'
+  ),
+})
 
 // 初始化会员计划
 router.post('/init', async (req, res) => {
   try {
     // 检查是否已经有会员计划
-    const count = await Membership.countDocuments();
+    const count = await Membership.countDocuments()
     if (count > 0) {
-      return res.status(400).json({ message: '会员计划已存在' });
+      return res.status(400).json({ message: '会员计划已存在' })
     }
 
     // 创建默认会员计划
@@ -21,98 +37,148 @@ router.post('/init', async (req, res) => {
         name: '月卡',
         duration: 30,
         price: 30,
-        isRecommended: false
+        isRecommended: false,
       },
       {
         name: '季卡',
         duration: 90,
         price: 80,
-        isRecommended: true
+        isRecommended: true,
       },
       {
         name: '年卡',
         duration: 365,
         price: 280,
-        isRecommended: false
-      }
-    ]);
+        isRecommended: false,
+      },
+    ])
 
-    res.status(201).json(memberships);
+    res.status(201).json(memberships)
   } catch (error) {
-    res.status(500).json({ message: '服务器错误', error: error.message });
+    res.status(500).json({ message: '服务器错误', error: error.message })
   }
-});
+})
 
 // 获取会员计划列表
 router.get('/plans', async (req, res) => {
   try {
-    const memberships = await Membership.find().sort('price');
-    res.json(memberships);
+    const memberships = await Membership.find().sort('price')
+    res.json(memberships)
   } catch (error) {
-    res.status(500).json({ message: '服务器错误', error: error.message });
+    res.status(500).json({ message: '服务器错误', error: error.message })
   }
-});
+})
 
 // 购买会员
 router.post('/purchase', authenticateToken, async (req, res) => {
   try {
-    const { membershipId } = req.body;
-    const userId = req.user._id;
+    const { membershipId } = req.body
+    const userId = req.user._id
 
     // 查找会员计划
-    const membership = await Membership.findById(membershipId);
+    const membership = await Membership.findById(membershipId)
     if (!membership) {
-      return res.status(404).json({ message: '会员计划不存在' });
+      return res.status(404).json({ message: '会员计划不存在' })
     }
 
-    // 计算到期时间
-    const currentUser = await User.findById(userId);
-    const now = new Date();
-    let expireDate;
+    // 生成订单号
+    const orderId = `VIP${Date.now()}${Math.floor(Math.random() * 1000)}`
 
-    if (currentUser.vipExpireDate && currentUser.vipExpireDate > now) {
-      // 如果当前会员未到期，在现有到期时间基础上增加
-      expireDate = new Date(currentUser.vipExpireDate);
-      expireDate.setDate(expireDate.getDate() + membership.duration);
-    } else {
-      // 如果已到期或未开通，从当前时间开始计算
-      expireDate = new Date();
-      expireDate.setDate(expireDate.getDate() + membership.duration);
+    // 准备支付宝订单参数
+    const bizContent = {
+      out_trade_no: orderId,
+      total_amount: membership.price.toFixed(2),
+      subject: `${membership.name}会员`,
+      product_code: 'FAST_INSTANT_TRADE_PAY',
+      body: `购买${membership.duration}天会员服务`,
     }
 
-    // 创建购买记录
-    const purchase = await Purchase.create({
+    // 生成支付字符串
+    const result = alipaySdk.sdkExecute('alipay.trade.app.pay', {
+      bizContent,
+      notifyUrl: `${process.env.API_BASE_URL}/api/membership/alipay-callback`,
+    })
+
+    // 创建临时订单记录
+    await Purchase.create({
       userId,
       membershipId,
       price: membership.price,
-      expireDate
-    });
+      orderId,
+      status: 'pending',
+      expireDate: new Date(
+        Date.now() + membership.duration * 24 * 60 * 60 * 1000
+      ),
+    })
 
-    // 更新用户会员到期时间
-    await User.findByIdAndUpdate(userId, {
-      vipExpireDate: expireDate
-    });
-
-    res.status(201).json({
-      message: '购买成功',
-      purchase,
-      expireDate
-    });
+    res.json({
+      orderStr: result,
+      orderId,
+    })
   } catch (error) {
-    res.status(500).json({ message: '服务器错误', error: error.message });
+    console.error('支付创建失败:', error)
+    res.status(500).json({ message: '服务器错误', error: error.message })
   }
-});
+})
+
+// 支付宝回调接口
+router.post('/alipay-callback', async (req, res) => {
+  try {
+    const params = req.body
+
+    // 验证支付宝回调签名
+    const signVerified = alipaySdk.checkNotifySign(params)
+    if (!signVerified) {
+      return res.status(400).send('fail')
+    }
+
+    if (params.trade_status === 'TRADE_SUCCESS') {
+      const purchase = await Purchase.findOne({ orderId: params.out_trade_no })
+      if (!purchase) {
+        return res.status(404).send('fail')
+      }
+
+      // 更新购买记录状态
+      purchase.status = 'completed'
+      purchase.alipayTradeNo = params.trade_no
+      await purchase.save()
+
+      // 更新用户会员到期时间
+      const user = await User.findById(purchase.userId)
+      const now = new Date()
+      let expireDate
+
+      if (user.vipExpireDate && user.vipExpireDate > now) {
+        // 如果当前会员未到期，在现有到期时间基础上增加
+        expireDate = new Date(user.vipExpireDate)
+        expireDate.setDate(expireDate.getDate() + purchase.duration)
+      } else {
+        // 如果已到期或未开通，从当前时间开始计算
+        expireDate = purchase.expireDate
+      }
+
+      await User.findByIdAndUpdate(purchase.userId, {
+        vipExpireDate: expireDate,
+      })
+    }
+
+    res.send('success')
+  } catch (error) {
+    console.error('支付回调处理失败:', error)
+    res.status(500).send('fail')
+  }
+})
 
 // 获取用户购买记录
 router.get('/purchases', authenticateToken, async (req, res) => {
   try {
     const purchases = await Purchase.find({ userId: req.user._id })
       .populate('membershipId')
-      .sort('-purchaseDate');
-    res.json(purchases);
+      .sort('-purchaseDate')
+    res.json(purchases)
   } catch (error) {
-    res.status(500).json({ message: '服务器错误', error: error.message });
+    res.status(500).json({ message: '服务器错误', error: error.message })
   }
-});
+})
 
-module.exports = router; 
+module.exports = router

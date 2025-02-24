@@ -15,6 +15,20 @@ const purchaseSchema = new mongoose.Schema({
     type: Number,
     required: true
   },
+  orderId: {
+    type: String,
+    required: true,
+    unique: true
+  },
+  alipayTradeNo: {
+    type: String,
+    sparse: true
+  },
+  status: {
+    type: String,
+    enum: ['pending', 'completed', 'failed'],
+    default: 'pending'
+  },
   purchaseDate: {
     type: Date,
     default: Date.now
