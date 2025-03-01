@@ -440,5 +440,26 @@ public class OverlayService extends Service implements View.OnTouchListener {
         }
     }
 
+    private void handleConfigurationChanged(Configuration newConfig) {
+        if (windowManager != null && flutterView != null) {
+            WindowManager.LayoutParams params = (WindowManager.LayoutParams) flutterView.getLayoutParams();
+            Display display = windowManager.getDefaultDisplay();
+            Point size = new Point();
+            display.getSize(size);
+            
+            // Move to bottom-left corner
+            params.gravity = Gravity.BOTTOM | Gravity.LEFT;
+            params.x = 0;
+            params.y = 0;
+            
+            windowManager.updateViewLayout(flutterView, params);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        handleConfigurationChanged(newConfig);
+    }
 
 }

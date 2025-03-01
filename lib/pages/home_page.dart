@@ -62,6 +62,11 @@ class OverlayController extends GetxController {
 
   void toggleOverlay() {
     isVisible.value = !isVisible.value;
+    if (isVisible.value) {
+      FlutterOverlayWindow.resizeOverlay(WindowSize.matchParent, 50, false);
+    } else {
+      FlutterOverlayWindow.resizeOverlay(50, 50, false);
+    }
   }
 
   void updateCardCount(String face, int count) {
@@ -135,7 +140,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
       child: GestureDetector(
         onTap: controller.toggleOverlay,
         child: Container(
-          width: 44,
+          width: 50,
           decoration: const BoxDecoration(
             color: Color(0xCC1B9D89),
           ),
@@ -163,7 +168,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
             GestureDetector(
               onTap: controller.toggleOverlay,
               child: Container(
-                width: 44,
+                width: 50,
                 decoration: const BoxDecoration(
                   color: Color(0xCC1B9D89),
                 ),
@@ -465,7 +470,10 @@ class _HomePageState extends State<HomePage> {
         await FlutterOverlayWindow.showOverlay(
           overlayTitle: "好记性",
           overlayContent: "展示记牌器",
-          enableDrag: true,
+          enableDrag: false,
+          positionGravity: PositionGravity.left,
+          startPosition: const OverlayPosition(0, 0),
+          alignment: OverlayAlignment.bottomLeft,
           visibility: NotificationVisibility.visibilityPublic,
           height: 138,
         );
