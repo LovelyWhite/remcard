@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,6 +58,12 @@ class UserController extends GetxController {
 
   Future<void> login(String username, String password) async {
     try {
+      if (username.isEmpty) {
+        throw '用户名不能为空';
+      }
+      if (password.isEmpty) {
+        throw '密码不能为空';
+      }
       final result = await _authService.login(username, password);
 
       // 保存 token
@@ -69,14 +76,31 @@ class UserController extends GetxController {
       Get.back();
       ToastUtil.success('登录成功');
     } catch (e) {
-      ToastUtil.error('登录失败：${e.toString()}');
+      if (e is DioException) {
+        ToastUtil.error(e.response?.data['message'] ?? '登录失败');
+      } else {
+        ToastUtil.error(e.toString());
+      }
     }
   }
 
   Future<void> register(String username, String password) async {
     try {
+      // 验证用户名
+      if (username.isEmpty) {
+        throw '用户名不能为空';
+      }
+      if (username.length < 3) {
+        throw '用户名至少需要3个字符';
+      }
+      // 验证密码
+      if (password.isEmpty) {
+        throw '密码不能为空';
+      }
+      if (password.length < 6) {
+        throw '密码至少需要6个字符';
+      }
       final result = await _authService.register(username, password);
-
       // 保存 token
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('token', result.token);
@@ -87,7 +111,11 @@ class UserController extends GetxController {
       Get.back();
       ToastUtil.success('注册成功');
     } catch (e) {
-      ToastUtil.error('注册失败：${e.toString()}');
+      if (e is DioException) {
+        ToastUtil.error(e.response?.data['message'] ?? '注册失败');
+      } else {
+        ToastUtil.error(e.toString());
+      }
     }
   }
 
@@ -96,7 +124,7 @@ class UserController extends GetxController {
       final user = await _authService.getUserInfo();
       await setUserInfo(user);
     } catch (e) {
-      ToastUtil.error('刷新用户信息失败：${e.toString()}');
+      ToastUtil.error('用户状态已过期，请重新登录');
     }
   }
 }

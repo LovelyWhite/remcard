@@ -20,7 +20,13 @@ class CardUtils {
         card = "10";
         i += 2;
       } else {
-        card = cardString[i];
+        if (cardString[i] == 'W') {
+          card = '大';
+        } else if (cardString[i] == 'w') {
+          card = '小';
+        } else {
+          card = cardString[i];
+        }
         i += 1;
       }
 

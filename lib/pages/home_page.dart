@@ -7,7 +7,6 @@ import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'package:get/get.dart';
 import 'package:flutter_image_card_info/flutter_image_card_info.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:rem_card/utils/card_utils.dart';
 import 'package:screen_capture_plugin/screen_capture_plugin.dart';
 import 'package:path_provider/path_provider.dart';
 import '../controllers/user_controller.dart';
@@ -26,8 +25,8 @@ class MainPageController extends GetxController {
 }
 
 final Map<String, int> initCardCount = {
-  'W': 2,
-  'w': 2,
+  '大': 2,
+  '小': 2,
   '2': 8,
   'A': 8,
   'K': 8,
@@ -62,11 +61,6 @@ class OverlayController extends GetxController {
   }
 
   void toggleOverlay() {
-    if (!isVisible.value) {
-      FlutterOverlayWindow.resizeOverlay(23 * 15 + 45, 45, true);
-    } else {
-      FlutterOverlayWindow.resizeOverlay(45, 45, true);
-    }
     isVisible.value = !isVisible.value;
   }
 
@@ -191,33 +185,53 @@ class _OverlayWindowState extends State<OverlayWindow> {
                       Container(
                         width: 22,
                         margin: const EdgeInsets.symmetric(
-                            horizontal: 0.5, vertical: 0.5),
+                          vertical: 1,
+                        ),
                         decoration: const BoxDecoration(
                           color: Colors.white,
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                        child: Row(
                           children: [
-                            Text(
-                              card.key,
-                              style: const TextStyle(
-                                color: Colors.black,
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    card.key ?? '',
+                                    strutStyle: const StrutStyle(
+                                      leading: 0.5,
+                                      forceStrutHeight: true,
+                                    ),
+                                    style: const TextStyle(
+                                        color: Colors.black,
+                                        fontSize: 14,
+                                        fontFamily: 'cqkjyuan',
+                                        decoration: TextDecoration.none),
+                                  ),
+                                  Container(
+                                    height: 0.5,
+                                    color: Colors.grey,
+                                  ),
+                                  Text(
+                                    card.value?.toString() ?? '0',
+                                    strutStyle: const StrutStyle(
+                                      leading: 0.5,
+                                      forceStrutHeight: true,
+                                    ),
+                                    style: const TextStyle(
+                                      color: Color.fromARGB(232, 244, 67, 54),
+                                      fontSize: 14,
+                                      fontFamily: 'cqkjyuan',
+                                      decoration: TextDecoration.none,
+                                    ),
+                                  )
+                                ],
                               ),
                             ),
                             Container(
-                              height: 1,
-                              color: const Color(0xFFE0E0E0),
+                              width: 0.5,
+                              color: Colors.grey,
                             ),
-                            Text(
-                              card.value.toString(),
-                              style: const TextStyle(
-                                color: Colors.red,
-                                fontSize: 14,
-                              ),
-                            )
                           ],
                         ),
                       ),
@@ -293,7 +307,7 @@ class _HomePageState extends State<HomePage> {
       try {
         await userController.refreshUserInfo();
       } catch (e) {
-        ToastUtil.error('获取用户信息失败');
+        ToastUtil.error('获取用户信息失败，请重新登录');
       }
     }
   }
@@ -453,11 +467,7 @@ class _HomePageState extends State<HomePage> {
           overlayContent: "展示记牌器",
           enableDrag: true,
           visibility: NotificationVisibility.visibilityPublic,
-          height: 130,
-          width: 130 * (22 * 15 + 45) ~/ 45,
-          positionGravity: PositionGravity.left,
-          alignment: OverlayAlignment.bottomLeft,
-          startPosition: const OverlayPosition(0, 0),
+          height: 138,
         );
         isOverlayActive.value = true;
         IsolateUtil.initCardCount();

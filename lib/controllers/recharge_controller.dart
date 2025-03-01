@@ -27,7 +27,7 @@ class RechargeController extends GetxController {
       final plans = await _membershipService.getMembershipPlans();
       _membershipPlans.value = plans;
     } catch (e) {
-      ToastUtil.error(e.toString());
+      ToastUtil.error('获取会员计划失败');
     } finally {
       _isLoading.value = false;
     }
@@ -61,11 +61,10 @@ class RechargeController extends GetxController {
         // 刷新用户信息
         await _userController.refreshUserInfo();
       } else {
-        // 支付失败
-        ToastUtil.error(payResult['memo'] ?? '未知错误');
+        throw Exception(payResult['memo'] ?? '未知错误');
       }
     } catch (e) {
-      ToastUtil.error(e.toString());
+      ToastUtil.error("支付失败");
     } finally {
       _isLoading.value = false;
     }

@@ -1,4 +1,7 @@
 import 'package:dio/dio.dart';
+import 'package:get/get.dart';
+import 'package:rem_card/controllers/user_controller.dart';
+import 'package:rem_card/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class HttpUtil {
@@ -11,7 +14,7 @@ class HttpUtil {
     BaseOptions options = BaseOptions(
       baseUrl: 'https://hjx.suxitech.cn/api',
       connectTimeout: const Duration(seconds: 5),
-      receiveTimeout: const Duration(seconds: 3),
+      receiveTimeout: const Duration(seconds: 5),
       contentType: 'application/json; charset=utf-8',
     );
 
@@ -32,6 +35,9 @@ class HttpUtil {
         return handler.next(response);
       },
       onError: (DioException e, handler) {
+        final authService = AuthService();
+        authService.clearToken();
+        Get.find<UserController>().clearUserInfo();
         return handler.next(e);
       },
     ));
