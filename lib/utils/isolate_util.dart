@@ -26,6 +26,7 @@ class IsolateUtil {
       await FlutterOverlayWindow.shareData({
         'type': 'subtract_card',
         'data': cardCounts,
+        'cardType': cardType,
       });
     } catch (e) {
       print('发送减去卡牌数量消息失败: $e');

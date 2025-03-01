@@ -48,6 +48,11 @@ class OverlayController extends GetxController {
   final cardCountMapRx = Map.from(initCardCount).obs;
   final screenShot = Rxn<Uint8List>();
 
+  // 添加存储各家出牌信息的变量
+  final RxList<String> leftPlayedCards = <String>[].obs; // 上家
+  final RxList<String> rightPlayedCards = <String>[].obs; // 下家
+  final RxList<String> upPlayedCards = <String>[].obs; // 对家
+
   @override
   void onInit() {
     super.onInit();
@@ -113,6 +118,23 @@ class OverlayController extends GetxController {
           data.forEach((key, value) {
             subtractCardCount(key, value as int);
           });
+          final String cardType = message['cardType'] as String;
+          print('cardType: $cardType');
+          StringBuffer result = StringBuffer();
+          data.forEach((key, value) {
+            print('key: $key, value: $value');
+            for (int i = 0; i < value; i++) {
+              result.write(key);
+            }
+          });
+          String concatenatedString = result.toString();
+          if (cardType == 'left') {
+            leftPlayedCards.add(concatenatedString);
+          } else if (cardType == 'right') {
+            rightPlayedCards.add(concatenatedString);
+          } else if (cardType == 'up') {
+            upPlayedCards.add(concatenatedString);
+          }
         }
         if (message['type'] == 'init_card_count') {
           init();
@@ -160,10 +182,12 @@ class _OverlayWindowState extends State<OverlayWindow> {
     return Align(
       alignment: Alignment.bottomLeft,
       child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 1),
         decoration: const BoxDecoration(
           color: Color(0xCC1B9D89),
         ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             GestureDetector(
               onTap: controller.toggleOverlay,
@@ -181,73 +205,132 @@ class _OverlayWindowState extends State<OverlayWindow> {
                 ),
               ),
             ),
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
+            for (var card in controller.cardCountMapRx.entries)
+              Container(
+                width: 22,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    right: BorderSide(
+                      color: Colors.grey,
+                      width: 0.5,
+                    ),
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    for (var card in controller.cardCountMapRx.entries)
-                      Container(
-                        width: 22,
-                        margin: const EdgeInsets.symmetric(
-                          vertical: 1,
-                        ),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    card.key ?? '',
-                                    strutStyle: const StrutStyle(
-                                      leading: 0.5,
-                                      forceStrutHeight: true,
-                                    ),
-                                    style: const TextStyle(
-                                        color: Colors.black,
-                                        fontSize: 14,
-                                        fontFamily: 'cqkjyuan',
-                                        decoration: TextDecoration.none),
-                                  ),
-                                  Container(
-                                    height: 0.5,
-                                    color: Colors.grey,
-                                  ),
-                                  Text(
-                                    card.value?.toString() ?? '0',
-                                    strutStyle: const StrutStyle(
-                                      leading: 0.5,
-                                      forceStrutHeight: true,
-                                    ),
-                                    style: const TextStyle(
-                                      color: Color.fromARGB(232, 244, 67, 54),
-                                      fontSize: 14,
-                                      fontFamily: 'cqkjyuan',
-                                      decoration: TextDecoration.none,
-                                    ),
-                                  )
-                                ],
-                              ),
-                            ),
-                            Container(
-                              width: 0.5,
-                              color: Colors.grey,
-                            ),
-                          ],
-                        ),
+                    Text(
+                      card.key ?? '',
+                      strutStyle: const StrutStyle(
+                        leading: 0.5,
+                        forceStrutHeight: true,
                       ),
+                      style: const TextStyle(
+                          color: Colors.black,
+                          fontSize: 14,
+                          fontFamily: 'cqkjyuan',
+                          decoration: TextDecoration.none),
+                    ),
+                    Container(
+                      height: 0.5,
+                      width: 22,
+                      color: Colors.grey,
+                    ),
+                    Text(
+                      card.value?.toString() ?? '0',
+                      strutStyle: const StrutStyle(
+                        leading: 0.5,
+                        forceStrutHeight: true,
+                      ),
+                      style: const TextStyle(
+                        color: Color.fromARGB(232, 244, 67, 54),
+                        fontSize: 14,
+                        fontFamily: 'cqkjyuan',
+                        decoration: TextDecoration.none,
+                      ),
+                    )
                   ],
                 ),
               ),
-            ),
+            Expanded(
+              child: Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                  ),
+                  child: Flex(
+                    direction: Axis.vertical,
+                    children: [
+                      Obx(() => _buildPlayerCardInfo(
+                          '上', controller.leftPlayedCards)),
+                      Container(
+                        height: 0.5,
+                        color: const Color(0xFF1B9D89),
+                      ),
+                      Obx(() => _buildPlayerCardInfo(
+                          '下', controller.rightPlayedCards)),
+                      Container(
+                        height: 0.5,
+                        color: const Color(0xFF1B9D89),
+                      ),
+                      Obx(() =>
+                          _buildPlayerCardInfo('对', controller.upPlayedCards)),
+                    ],
+                  )),
+            )
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildPlayerCardInfo(String player, List<String> cards) {
+    return Flexible(
+        child: Row(
+      children: [
+        Container(
+          width: 30,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            color: Color(0xFF1B9D89),
+          ),
+          child: Text(
+            '$player${cards.length}',
+            style: const TextStyle(
+              fontFamily: 'cqkjyuan',
+              color: Colors.white,
+              fontSize: 11,
+              decoration: TextDecoration.none,
+            ),
+          ),
+        ),
+        Wrap(
+          children: cards
+              .map((card) => Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const Text("·",
+                          style: TextStyle(
+                            fontFamily: 'cqkjyuan',
+                            color: Color(0xFF1B9D89),
+                            fontSize: 12,
+                            decoration: TextDecoration.none,
+                          )),
+                      Text(
+                        card,
+                        style: const TextStyle(
+                          fontFamily: 'cqkjyuan',
+                          color: Colors.black,
+                          fontSize: 12,
+                          decoration: TextDecoration.none,
+                        ),
+                      )
+                    ],
+                  ))
+              .toList(),
+        ),
+      ],
+    ));
   }
 
   @override
@@ -459,8 +542,10 @@ class _HomePageState extends State<HomePage> {
       var started = await ScreenCapturePlugin.startScreenCapture(
         interval: 0.5,
         onCapture: (imageBytes) async {
-          final String? result = await FlutterImageCardInfo.recognizeImage(
+          String? result = await FlutterImageCardInfo.recognizeImage(
               imageBytes, recognizerLock);
+          result =
+              "{\"down\":\"\",\"left\":\"A\",\"my\":\"3333444455556666777788889\",\"right\":\"1\",\"up\":\"2\"}";
           print("result: $result");
           resultList.add(result ?? "");
           _parseResult(result ?? "");
