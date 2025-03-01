@@ -7,12 +7,14 @@ import '../utils/toast_util.dart';
 class LoginController extends GetxController {
   final _isLogin = true.obs;
   final _isLoading = false.obs;
+  final _isWechatLoading = false.obs;
   final formKey = GlobalKey<FormState>();
   final usernameController = TextEditingController();
   final passwordController = TextEditingController();
 
   bool get isLogin => _isLogin.value;
   bool get isLoading => _isLoading.value;
+  bool get isWechatLoading => _isWechatLoading.value;
 
   @override
   void onInit() {
@@ -26,13 +28,13 @@ class LoginController extends GetxController {
         if (response.errCode == 0) {
           // 微信授权成功，获取到code
           final code = response.code;
-          _isLoading.value = true;
+          _isWechatLoading.value = true;
           try {
             final controller = Get.find<UserController>();
             // 调用后端接口，用code换取用户信息
             await controller.wechatLogin(code!);
           } finally {
-            _isLoading.value = false;
+            _isWechatLoading.value = false;
           }
         } else {
           ToastUtil.error('微信登录失败: ${response.errStr}');
@@ -42,7 +44,7 @@ class LoginController extends GetxController {
   }
 
   Future<void> wechatLogin() async {
-    _isLoading.value = true;
+    _isWechatLoading.value = true;
     try {
       await Fluwx().authBy(
         which: NormalAuth(
@@ -53,7 +55,7 @@ class LoginController extends GetxController {
     } catch (e) {
       ToastUtil.error('启动微信登录失败: $e');
     } finally {
-      _isLoading.value = false;
+      _isWechatLoading.value = false;
     }
   }
 
@@ -192,7 +194,7 @@ class LoginPage extends StatelessWidget {
                         width: double.infinity,
                         height: 48,
                         child: Obx(() => ElevatedButton.icon(
-                              onPressed: controller.isLoading
+                              onPressed: controller.isWechatLoading
                                   ? null
                                   : controller.wechatLogin,
                               style: ElevatedButton.styleFrom(
@@ -201,7 +203,17 @@ class LoginPage extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                               ),
-                              icon: const Icon(Icons.wechat),
+                              icon: controller.isWechatLoading
+                                  ? const SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor: AlwaysStoppedAnimation<Color>(
+                                            Colors.white),
+                                      ),
+                                    )
+                                  : const Icon(Icons.wechat),
                               label: const Text(
                                 '微信登录',
                                 style: TextStyle(fontSize: 16),
