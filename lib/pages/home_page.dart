@@ -81,6 +81,9 @@ class OverlayController extends GetxController {
 
   void init() {
     cardCountMapRx.value = Map.from(initCardCount);
+    leftPlayedCards.value = [];
+    rightPlayedCards.value = [];
+    upPlayedCards.value = [];
     cardCountMapRx.refresh();
   }
 
@@ -289,7 +292,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
         child: Row(
       children: [
         Container(
-          width: 30,
+          width: 40,
           alignment: Alignment.center,
           decoration: const BoxDecoration(
             color: Color(0xFF1B9D89),
