@@ -14,6 +14,15 @@ const userSchema = new mongoose.Schema({
     required: true,
     minlength: 6,
   },
+  unionid: {
+    type: String,
+    sparse: true,
+    unique: true,
+  },
+  openid: {
+    type: String,
+    sparse: true,
+  },
   vipExpireDate: {
     type: Date,
     default: null,

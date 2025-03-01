@@ -78,7 +78,7 @@ class MainPage extends StatefulWidget {
 _initFluwx() async {
   Fluwx fluwx = Fluwx();
   await fluwx.registerApi(
-    appId: 'wxd930ea5d5a258f4f',
+    appId: 'wx9f1b1c1e44a0b5ae',
     doOnAndroid: true,
     doOnIOS: false,
   );

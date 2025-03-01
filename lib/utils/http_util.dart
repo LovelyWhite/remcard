@@ -12,6 +12,7 @@ class HttpUtil {
 
   HttpUtil._internal() {
     BaseOptions options = BaseOptions(
+      // baseUrl: 'http://192.168.100.185:3001/api',
       baseUrl: 'https://hjx.suxitech.cn/api',
       connectTimeout: const Duration(seconds: 5),
       receiveTimeout: const Duration(seconds: 5),

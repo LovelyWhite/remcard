@@ -52,7 +52,8 @@ class ProfilePage extends StatelessWidget {
                       Text(
                         userController.username,
                         style: const TextStyle(
-                          fontSize: 24,
+                          fontSize: 20,
+                          overflow: TextOverflow.ellipsis,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -86,11 +87,7 @@ class ProfilePage extends StatelessWidget {
                             Clipboard.setData(ClipboardData(
                               text: userController.userId,
                             )).then((_) {
-                              Get.snackbar(
-                                '提示',
-                                'ID已复制到剪贴板',
-                                snackPosition: SnackPosition.BOTTOM,
-                              );
+                              ToastUtil.success('复制成功');
                             });
                           },
                           child: const Padding(

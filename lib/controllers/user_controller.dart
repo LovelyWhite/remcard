@@ -84,6 +84,29 @@ class UserController extends GetxController {
     }
   }
 
+  Future<void> wechatLogin(String code) async {
+    try {
+      final result = await _authService.wechatLogin(code);
+
+      // 保存 token
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('token', result.token);
+
+      // 保存用户信息
+      await setUserInfo(result.user);
+
+      Get.back();
+      ToastUtil.success('登录成功');
+    } catch (e) {
+      print("微信登录失败: $e");
+      if (e is DioException) {
+        ToastUtil.error(e.response?.data['message'] ?? '微信登录失败');
+      } else {
+        ToastUtil.error(e.toString());
+      }
+    }
+  }
+
   Future<void> register(String username, String password) async {
     try {
       // 验证用户名

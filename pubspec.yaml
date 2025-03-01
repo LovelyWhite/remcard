@@ -45,7 +45,7 @@ dependencies:
   screen_capture_plugin:
     path: screen_capture_plugin
   path_provider: 2.1.5
-  fluwx: 5.4.1
+  fluwx: ^5.4.1
   tobias: 5.1.1
   fluttertoast: ^8.2.12
 

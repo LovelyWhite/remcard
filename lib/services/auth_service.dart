@@ -41,6 +41,15 @@ class AuthService {
     return AuthResponse.fromJson(response);
   }
 
+  /// 微信登录
+  Future<AuthResponse> wechatLogin(String code) async {
+    final response = await _http.post('/auth/wechat-login', data: {
+      'code': code,
+    });
+
+    return AuthResponse.fromJson(response);
+  }
+
   /// 获取用户信息
   Future<User> getUserInfo() async {
     final response = await _http.get('/auth/user-info');

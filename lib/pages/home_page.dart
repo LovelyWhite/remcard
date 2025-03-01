@@ -526,6 +526,22 @@ class _HomePageState extends State<HomePage> {
         }
       }
     } else {
+      final userController = Get.find<UserController>();
+
+      // 检查是否登录
+      if (!userController.isLoggedIn) {
+        ToastUtil.error('请先登录');
+        return;
+      }
+
+      // 检查会员是否到期
+      final now = DateTime.now();
+      final vipExpireDate = userController.vipExpireDate;
+      if (vipExpireDate == null || vipExpireDate.isBefore(now)) {
+        ToastUtil.error('您的会员已到期，请续费');
+        return;
+      }
+
       // 检查存储权限
       if (Platform.isAndroid) {
         final status = await Permission.storage.status;

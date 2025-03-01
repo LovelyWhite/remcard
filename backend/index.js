@@ -34,6 +34,7 @@ app.use(session({
 app.use(flash());
 
 // 连接MongoDB
+// mongoose.connect("mongodb://localhost:27017/rem_card")
 mongoose.connect(process.env.MONGODB_URI,{
   dbName: 'rem_card',
   user: 'root',
