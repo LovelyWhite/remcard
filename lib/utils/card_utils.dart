@@ -15,20 +15,16 @@ class CardUtils {
 
     while (i < cardString.length) {
       String card;
-      // 处理 "10" 这种两位数的特殊情况
-      if (i < cardString.length - 1 && cardString.substring(i, i + 2) == "10") {
-        card = "10";
-        i += 2;
+      if (cardString[i] == 'W') {
+        card = '大';
+      } else if (cardString[i] == 'w') {
+        card = '小';
+      } else if (cardString[i] == '0') {
+        card = '10';
       } else {
-        if (cardString[i] == 'W') {
-          card = '大';
-        } else if (cardString[i] == 'w') {
-          card = '小';
-        } else {
-          card = cardString[i];
-        }
-        i += 1;
+        card = cardString[i];
       }
+      i += 1;
 
       // 统计牌面数量
       cardCount[card] = (cardCount[card] ?? 0) + 1;

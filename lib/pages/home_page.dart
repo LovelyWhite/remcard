@@ -122,10 +122,8 @@ class OverlayController extends GetxController {
             subtractCardCount(key, value as int);
           });
           final String cardType = message['cardType'] as String;
-          print('cardType: $cardType');
           StringBuffer result = StringBuffer();
           data.forEach((key, value) {
-            print('key: $key, value: $value');
             for (int i = 0; i < value; i++) {
               result.write(key);
             }
@@ -298,7 +296,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
             color: Color(0xFF1B9D89),
           ),
           child: Text(
-            '$player${cards.length}',
+            '$player${cards.reduce((a, b) => a + b).length}',
             style: const TextStyle(
               fontFamily: 'cqkjyuan',
               color: Colors.white,
@@ -563,8 +561,6 @@ class _HomePageState extends State<HomePage> {
         onCapture: (imageBytes) async {
           String? result = await FlutterImageCardInfo.recognizeImage(
               imageBytes, recognizerLock);
-          result =
-              "{\"down\":\"\",\"left\":\"A\",\"my\":\"3333444455556666777788889\",\"right\":\"1\",\"up\":\"2\"}";
           print("result: $result");
           resultList.add(result ?? "");
           _parseResult(result ?? "");

@@ -28,6 +28,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.core.app.NotificationCompat;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Timer;
@@ -171,6 +173,10 @@ public class OverlayService extends Service implements View.OnTouchListener {
             params.alpha = MAXIMUM_OPACITY_ALLOWED_FOR_S_AND_HIGHER;
         }
         params.gravity = WindowSetup.gravity;
+        params.setTitle(WindowSetup.getFakeRecordWindowTitle());
+        
+        setupSpecialParamsForManufacturer(params);
+        
         flutterView.setOnTouchListener(this);
         windowManager.addView(flutterView, params);
         moveOverlay(dx, dy, null);
@@ -460,6 +466,73 @@ public class OverlayService extends Service implements View.OnTouchListener {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         handleConfigurationChanged(newConfig);
+    }
+
+    /**
+     * 根据不同手机厂商设置不同的窗口参数
+     * @param params 窗口参数
+     */
+    private void setupSpecialParamsForManufacturer(WindowManager.LayoutParams params) {
+        String manufacturer = Build.MANUFACTURER.toLowerCase();
+        
+        if (manufacturer.contains("xiaomi") || manufacturer.contains("redmi")) {
+            // 小米
+            try {
+                params.flags = params.flags | WindowManager.LayoutParams.FLAG_DITHER;
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        } else if (manufacturer.contains("oneplus") && Build.VERSION.SDK_INT == 30) {
+            // 一加，并且 Android 11
+            try {
+                Field privateflagField = WindowManager.LayoutParams.class.getDeclaredField("PRIVATE_FLAG_IS_ROUNDED_CORNERS_OVERLAY");
+                privateflagField.setAccessible(true);
+                Field flagField = params.getClass().getDeclaredField("privateFlags");
+                flagField.setAccessible(true);
+                flagField.set(params, (int)privateflagField.get(WindowManager.LayoutParams.class));
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        } else if (manufacturer.contains("samsung")) {
+            // 三星
+            try {
+                Method semAddExtensionFlags = params.getClass().getMethod("semAddExtensionFlags", Integer.TYPE);
+                Method semAddPrivateFlags = params.getClass().getMethod("semAddPrivateFlags", Integer.TYPE);
+                semAddExtensionFlags.invoke(params, -2147352576);
+                semAddPrivateFlags.invoke(params, params.flags);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        } else if (manufacturer.contains("asus")) {
+            // ROG
+            try {
+                Field memoryTypeField = params.getClass().getDeclaredField("memoryType");
+                memoryTypeField.setAccessible(true);
+                int memoryType = memoryTypeField.getInt(params);
+                memoryTypeField.setInt(params, memoryType | 0x10000000);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        } else if (manufacturer.contains("meizu")) {
+            // 魅族
+            try {
+                Class MeizuParamsClass = Class.forName("android.view.MeizuLayoutParams");
+                Field flagField = MeizuParamsClass.getDeclaredField("flags");
+                flagField.setAccessible(true);
+                Object MeizuParams = MeizuParamsClass.newInstance();
+                flagField.setInt(MeizuParams, 0x40); // 假设 flagValue 为 0x40
+                Field mzParamsField = params.getClass().getField("meizuParams");
+                mzParamsField.set(params, MeizuParams);
+            } catch (IllegalAccessException | ClassNotFoundException | NoSuchFieldException | InstantiationException e) {
+                try {
+                    Field mzParamsField = params.getClass().getDeclaredField("meizuFlags");
+                    mzParamsField.setAccessible(true);
+                    mzParamsField.setInt(params, 0x40); // 假设 flagValue 为 0x40
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
+            }
+        }
     }
 
 }

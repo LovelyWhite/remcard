@@ -1,6 +1,7 @@
 package flutter.overlay.window.flutter_overlay_window;
 
 
+import android.os.Build;
 import android.view.Gravity;
 import android.view.WindowManager;
 
@@ -21,6 +22,54 @@ public abstract class WindowSetup {
     static int notificationVisibility = NotificationCompat.VISIBILITY_PRIVATE;
     static boolean enableDrag = false;
 
+    // 获取手机厂商
+    private static String getManufacturer() {
+        String manufacturer = Build.MANUFACTURER;
+        if (manufacturer != null) {
+            return manufacturer.toLowerCase();
+        }
+        return "";
+    }
+
+    // 根据手机厂商设置不同的浮悬窗标题
+    static String getFakeRecordWindowTitle() {
+        String manufacturer = getManufacturer();
+        
+        if (manufacturer.contains("xiaomi") || manufacturer.contains("redmi")) {
+            // 小米
+            return "com.miui.screenrecorder";
+        } else if (manufacturer.contains("huawei")) {
+            // 华为
+            return "ScreenRecorderTimer";
+        } else if (manufacturer.contains("oppo")) {
+            // OPPO
+            return "com.coloros.screenrecorder.FloatView";
+        } else if (manufacturer.contains("vivo")) {
+            // vivo
+            return "screen_record_menu";
+        } else if (manufacturer.contains("oneplus")) {
+            // 一加
+            return "op_screenrecord";
+        } else if (manufacturer.contains("meizu")) {
+            // 魅族
+            return "SysScreenRecorder";
+        } else if (manufacturer.contains("nubia")) {
+            // 红魔
+            return "NubiaScreenDecorOverlay";
+        } else if (manufacturer.contains("blackshark")) {
+            // 黑鲨
+            return "com.blackshark.screenrecorder";
+        } else if (manufacturer.contains("asus")) {
+            // ROG
+            return "com.asus.force.layer.transparent.SR.floatingpanel";
+        } else if (manufacturer.contains("honor")) {
+            // 荣耀
+            return "ScreenRecorderTimer";
+        } else {
+            // 默认使用华为的标题，因为它比较通用
+            return "ScreenRecorderTimer";
+        }
+    }
 
     static void setNotificationVisibility(String name) {
         if (name.equalsIgnoreCase("visibilityPublic")) {

@@ -8,6 +8,7 @@ import 'pages/home_page.dart';
 import 'pages/help_page.dart';
 import 'pages/profile_page.dart';
 import 'controllers/user_controller.dart';
+import 'package:flutter/services.dart';
 
 // 添加卡牌数据模型
 class CardInfo {
@@ -114,8 +115,9 @@ class _MainPageState extends State<MainPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       ListTile(
-                        leading: const Icon(Icons.camera_alt_outlined),
-                        title: const Text('相机权限'),
+                        leading:
+                            const Icon(Icons.battery_charging_full_outlined),
+                        title: const Text('省电策略'),
                         trailing: TextButton(
                           child: const Text('设置'),
                           onPressed: () {

@@ -48,6 +48,7 @@ dependencies:
   fluwx: ^5.4.1
   tobias: 5.1.1
   fluttertoast: ^8.2.12
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:
