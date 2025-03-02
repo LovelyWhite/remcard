@@ -4,11 +4,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
+import 'package:fluwx/fluwx.dart';
 import 'package:get/get.dart';
 import 'package:flutter_image_card_info/flutter_image_card_info.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:screen_capture_plugin/screen_capture_plugin.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:archive/archive.dart';
+import 'package:archive/archive_io.dart';
 import '../controllers/user_controller.dart';
 import 'dart:async';
 import '../utils/isolate_util.dart';
@@ -46,7 +49,6 @@ class OverlayController extends GetxController {
   final isVisible = true.obs;
 
   final cardCountMapRx = Map.from(initCardCount).obs;
-  final screenShot = Rxn<Uint8List>();
 
   // 添加存储各家出牌信息的变量
   final RxList<String> leftPlayedCards = <String>[].obs; // 上家
@@ -57,12 +59,6 @@ class OverlayController extends GetxController {
   void onInit() {
     super.onInit();
     _setupMessageListener();
-  }
-
-  @override
-  void onClose() {
-    screenShot.value = null;
-    super.onClose();
   }
 
   void toggleOverlay() {
@@ -93,14 +89,6 @@ class OverlayController extends GetxController {
       cardCountMapRx[face] = 0;
     }
     cardCountMapRx.refresh();
-  }
-
-  void updateScreenshot(Uint8List imageBytes) {
-    try {
-      screenShot.value = imageBytes;
-    } catch (e) {
-      print('更新截图失败: $e');
-    }
   }
 
   void _setupMessageListener() {
@@ -500,15 +488,21 @@ class _HomePageState extends State<HomePage> {
       ScreenCapturePlugin.stopScreenCapture();
       screenShot.value = null;
       isOverlayActive.value = false;
-      // 保存结果到文件
-      if (resultList.isNotEmpty) {
-        try {
-          // 使用应用专属目录
-          final directory = await getApplicationDocumentsDirectory();
-          final remCardDir = Directory('${directory.path}/rem_card');
-          if (!await remCardDir.exists()) {
-            await remCardDir.create(recursive: true);
-          }
+
+      try {
+        // 使用应用专属目录
+        final directory = await getExternalStorageDirectory();
+        if (directory == null) {
+          print('无法获取存储目录');
+          return;
+        }
+        final remCardDir = Directory('${directory.path}/rem_card');
+        if (!await remCardDir.exists()) {
+          await remCardDir.create(recursive: true);
+        }
+
+        // 保存结果到文件
+        if (resultList.isNotEmpty) {
           final file = File(
               '${remCardDir.path}/card_records_${DateTime.now().millisecondsSinceEpoch}.json');
           await file.writeAsString(
@@ -518,10 +512,72 @@ class _HomePageState extends State<HomePage> {
               }),
               mode: FileMode.writeOnly);
           resultList.clear();
+
           print('保存记录成功' + file.path);
-        } catch (e) {
-          print('保存记录失败: $e');
         }
+
+        // 压缩记录和截图文件夹
+        try {
+          final timestamp = DateTime.now().millisecondsSinceEpoch;
+          final zipFilePath =
+              '${directory.path}/rem_card_backup_$timestamp.zip';
+
+          // 创建一个ZipFileEncoder
+          final zipEncoder = ZipFileEncoder();
+          zipEncoder.create(zipFilePath);
+
+          // 添加记录文件夹
+          final recordsDir = Directory('${remCardDir.path}');
+          if (await recordsDir.exists()) {
+            // 获取记录文件夹中的所有文件
+            final recordFiles = await recordsDir
+                .list(recursive: true)
+                .where((entity) => entity is File)
+                .map((entity) => entity as File)
+                .toList();
+
+            // 添加记录文件到zip
+            for (final file in recordFiles) {
+              final relativePath =
+                  file.path.substring(recordsDir.path.length + 1);
+              zipEncoder.addFile(file, relativePath);
+            }
+          }
+
+          // 添加截图文件夹
+          final screenshotsDir = Directory('${remCardDir.path}/screenshots');
+          if (await screenshotsDir.exists()) {
+            // 获取截图文件夹中的所有文件
+            final screenshotFiles = await screenshotsDir
+                .list(recursive: true)
+                .where((entity) => entity is File)
+                .map((entity) => entity as File)
+                .toList();
+
+            // 添加截图文件到zip
+            for (final file in screenshotFiles) {
+              final relativePath =
+                  'screenshots/${file.path.substring(screenshotsDir.path.length + 1)}';
+              zipEncoder.addFile(file, relativePath);
+            }
+          }
+
+          // 完成压缩
+          await zipEncoder.close();
+
+          ToastUtil.success('备份文件已保存到: $zipFilePath');
+          print('备份文件已保存到: $zipFilePath');
+          await Fluwx().share(WeChatShareFileModel(
+            WeChatFile.file(File(zipFilePath), suffix: 'zip'),
+            title: '好记性导出文件.zip',
+            description: '好记性导出文件',
+          ));
+        } catch (e) {
+          print('压缩文件失败: $e');
+          ToastUtil.error('压缩文件失败: $e');
+        }
+      } catch (e) {
+        print('保存记录失败: $e');
       }
     } else {
       final userController = Get.find<UserController>();
@@ -542,8 +598,10 @@ class _HomePageState extends State<HomePage> {
 
       // 检查存储权限
       if (Platform.isAndroid) {
-        final status = await Permission.storage.status;
-        if (!status.isGranted) {
+        // 检查存储权限
+        final storageStatus = await Permission.storage.status;
+
+        if (!storageStatus.isGranted) {
           final result = await Permission.storage.request();
           if (!result.isGranted) {
             ToastUtil.error('需要存储权限才能保存记录');
@@ -555,13 +613,34 @@ class _HomePageState extends State<HomePage> {
       if (!await FlutterOverlayWindow.isPermissionGranted()) {
         await FlutterOverlayWindow.requestPermission();
       }
-
+      final directory = await getExternalStorageDirectory();
+      if (directory == null) {
+        print('无法获取存储目录');
+        return;
+      }
+      final remCardDir = Directory('${directory.path}/rem_card');
+      if (await remCardDir.exists()) {
+        await remCardDir.delete(recursive: true);
+      }
       var started = await ScreenCapturePlugin.startScreenCapture(
         interval: 0.5,
         onCapture: (imageBytes) async {
           String? result = await FlutterImageCardInfo.recognizeImage(
               imageBytes, recognizerLock);
-          print("result: $result");
+          // print("result: $result");
+          final directory = await getExternalStorageDirectory();
+          if (directory == null) {
+            ToastUtil.error('无法获取存储目录，请同意存储权限');
+            return;
+          }
+          final remCardDir =
+              Directory('${directory.path}/rem_card/screenshots');
+          if (!await remCardDir.exists()) {
+            await remCardDir.create(recursive: true);
+          }
+          final timestamp = DateTime.now().millisecondsSinceEpoch;
+          final file = File('${remCardDir.path}/screenshot_$timestamp.png');
+          await file.writeAsBytes(imageBytes);
           resultList.add(result ?? "");
           _parseResult(result ?? "");
         },

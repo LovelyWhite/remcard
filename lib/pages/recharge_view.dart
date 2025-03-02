@@ -220,7 +220,7 @@ class RechargeView extends StatelessWidget {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _buildPaymentMethodSelector(controller),
+                // _buildPaymentMethodSelector(controller),
                 ...controller.membershipPlans
                     .map((plan) => _buildRechargeItem(plan, controller)),
                 const SizedBox(height: 16),
