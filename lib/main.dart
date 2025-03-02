@@ -9,6 +9,7 @@ import 'pages/help_page.dart';
 import 'pages/profile_page.dart';
 import 'controllers/user_controller.dart';
 import 'package:flutter/services.dart';
+import 'controllers/recharge_controller.dart';
 
 // 添加卡牌数据模型
 class CardInfo {
@@ -47,6 +48,8 @@ void main() {
   Get.put(MainPageController()); // 初始化 MainPageController
   Get.put(UserController()); // 初始化 UserController
   _initFluwx();
+  // 初始化微信支付回调管理器
+  WechatPaymentManager().init();
   runApp(const MyApp());
 }
 

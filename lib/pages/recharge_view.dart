@@ -107,6 +107,103 @@ class RechargeView extends StatelessWidget {
     );
   }
 
+  Widget _buildPaymentMethodSelector(RechargeController controller) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '选择支付方式',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Obx(() => Column(
+                children: [
+                  _buildPaymentOption(
+                    controller,
+                    PaymentType.alipay,
+                    '支付宝',
+                    'assets/images/alipay_logo.png',
+                  ),
+                  const SizedBox(height: 8),
+                  _buildPaymentOption(
+                    controller,
+                    PaymentType.wechat,
+                    '微信支付',
+                    'assets/images/wechat_logo.png',
+                  ),
+                ],
+              )),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaymentOption(
+    RechargeController controller,
+    PaymentType type,
+    String title,
+    String iconPath,
+  ) {
+    return InkWell(
+      onTap: () => controller.setPaymentType(type),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: controller.selectedPaymentType == type
+                ? const Color(0xFF1B9D89)
+                : Colors.grey.shade200,
+            width: 1,
+          ),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            Image.asset(
+              iconPath,
+              width: 24,
+              height: 24,
+              errorBuilder: (context, error, stackTrace) => Icon(
+                type == PaymentType.alipay
+                    ? Icons.account_balance_wallet
+                    : Icons.chat_bubble,
+                color: type == PaymentType.alipay
+                    ? Colors.blue
+                    : Colors.green,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const Spacer(),
+            if (controller.selectedPaymentType == type)
+              const Icon(
+                Icons.check_circle,
+                color: Color(0xFF1B9D89),
+                size: 20,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = Get.put(RechargeController());
@@ -123,6 +220,7 @@ class RechargeView extends StatelessWidget {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                _buildPaymentMethodSelector(controller),
                 ...controller.membershipPlans
                     .map((plan) => _buildRechargeItem(plan, controller)),
                 const SizedBox(height: 16),

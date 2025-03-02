@@ -34,14 +34,14 @@ app.use(session({
 app.use(flash());
 
 // 连接MongoDB
-// mongoose.connect("mongodb://localhost:27017/rem_card")
-mongoose.connect(process.env.MONGODB_URI,{
-  dbName: 'rem_card',
-  user: 'root',
-  pass: 'Mishiweilai123',
-  authMechanism: 'SCRAM-SHA-256',
-  authSource: 'admin',
-})
+mongoose.connect("mongodb://localhost:27017/rem_card")
+// mongoose.connect(process.env.MONGODB_URI,{
+//   dbName: 'rem_card',
+//   user: 'root',
+//   pass: 'Mishiweilai123',
+//   authMechanism: 'SCRAM-SHA-256',
+//   authSource: 'admin',
+// })
   .then(() => console.log('MongoDB connected successfully'))
   .catch(err => console.error('MongoDB connection error:', err));
 

@@ -296,7 +296,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
             color: Color(0xFF1B9D89),
           ),
           child: Text(
-            '$player${cards.reduce((a, b) => a + b).length}',
+            '$player${cards.isEmpty ? 0 : cards.reduce((a, b) => a + b).length}',
             style: const TextStyle(
               fontFamily: 'cqkjyuan',
               color: Colors.white,

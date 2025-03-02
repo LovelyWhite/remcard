@@ -24,6 +24,15 @@ const purchaseSchema = new mongoose.Schema({
     type: String,
     sparse: true,
   },
+  wechatTradeNo: {
+    type: String,
+    sparse: true,
+  },
+  paymentType: {
+    type: String,
+    enum: ['alipay', 'wechat'],
+    required: true,
+  },
   status: {
     type: String,
     enum: ['pending', 'completed', 'failed'],

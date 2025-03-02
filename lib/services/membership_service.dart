@@ -12,9 +12,10 @@ class MembershipService {
   }
 
   /// 购买会员
-  Future<Map<String, dynamic>> purchaseMembership(String membershipId) async {
+  Future<Map<String, dynamic>> purchaseMembership(String membershipId, String paymentType) async {
     final response = await _http.post('/membership/purchase', data: {
       'membershipId': membershipId,
+      'paymentType': paymentType,
     });
     return response;
   }
@@ -29,5 +30,11 @@ class MembershipService {
   Future<List<Membership>> initMembershipPlans() async {
     final response = await _http.post('/membership/init');
     return (response as List).map((json) => Membership.fromJson(json)).toList();
+  }
+
+  /// 查询订单状态
+  Future<Map<String, dynamic>> checkOrderStatus(String orderId) async {
+    final response = await _http.get('/membership/order-status/$orderId');
+    return response;
   }
 }
