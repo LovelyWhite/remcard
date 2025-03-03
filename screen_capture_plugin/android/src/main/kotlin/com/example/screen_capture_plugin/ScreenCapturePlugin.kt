@@ -25,8 +25,10 @@ import io.flutter.plugin.common.MethodChannel.Result
 import io.flutter.plugin.common.PluginRegistry
 import java.io.ByteArrayOutputStream
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.PixelFormat
 import android.os.HandlerThread
+import android.content.res.Configuration
 import kotlin.math.roundToInt
 
 /** ScreenCapturePlugin */
@@ -51,6 +53,7 @@ class ScreenCapturePlugin: FlutterPlugin, MethodCallHandler, ActivityAware, Plug
   private var captureInterval: Long = 1000 // Default 1 second
   private var foregroundServiceIntent: Intent? = null
   private var pendingResult: Result? = null
+  private var isLandscape: Boolean = false
 
   private val SCREEN_CAPTURE_REQUEST_CODE = 1000
 
@@ -116,13 +119,27 @@ class ScreenCapturePlugin: FlutterPlugin, MethodCallHandler, ActivityAware, Plug
 
     val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     val display = windowManager.defaultDisplay
-    screenWidth = display.width
-    screenHeight = display.height
+    
+    // 检测当前屏幕方向
+    isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    
+    // 根据屏幕方向设置宽高
+    if (isLandscape) {
+      // 横屏模式，确保宽度大于高度
+      screenWidth = Math.max(display.width, display.height)
+      screenHeight = Math.min(display.width, display.height)
+    } else {
+      // 竖屏模式，确保高度大于宽度
+      screenWidth = Math.min(display.width, display.height)
+      screenHeight = Math.max(display.width, display.height)
+    }
+    
     screenDensity = context.resources.displayMetrics.densityDpi
 
     val mediaProjectionManager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
     mediaProjection = mediaProjectionManager.getMediaProjection(Activity.RESULT_OK, screenCaptureIntent!!)
 
+    // 创建ImageReader时使用正确的宽高
     imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2)
     
     virtualDisplay = mediaProjection?.createVirtualDisplay(
@@ -157,6 +174,7 @@ class ScreenCapturePlugin: FlutterPlugin, MethodCallHandler, ActivityAware, Plug
           val rowStride = planes[0].rowStride
           val rowPadding = rowStride - pixelStride * screenWidth
 
+          // 创建位图
           val bitmap = Bitmap.createBitmap(
             screenWidth + rowPadding / pixelStride,
             screenHeight,
@@ -165,8 +183,24 @@ class ScreenCapturePlugin: FlutterPlugin, MethodCallHandler, ActivityAware, Plug
           bitmap.copyPixelsFromBuffer(buffer)
           image.close()
 
+          // 裁剪位图
           val croppedBitmap = Bitmap.createBitmap(bitmap, 0, 0, screenWidth, screenHeight)
           bitmap.recycle()
+          
+          // 检查当前屏幕方向是否与创建时不同
+          val currentOrientation = context.resources.configuration.orientation
+          val currentIsLandscape = currentOrientation == Configuration.ORIENTATION_LANDSCAPE
+          
+          // 如果方向发生变化，重新创建VirtualDisplay
+          if (currentIsLandscape != isLandscape) {
+            // 停止当前捕获
+            virtualDisplay?.release()
+            imageReader?.close()
+            
+            // 重新开始捕获
+            startCapture()
+            return@postDelayed
+          }
 
           val stream = ByteArrayOutputStream()
           croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 100, stream)
