@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,8 +13,8 @@ import 'package:screen_capture_plugin/screen_capture_plugin.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:archive/archive.dart';
 import 'package:archive/archive_io.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import '../controllers/user_controller.dart';
-import 'dart:async';
 import '../utils/isolate_util.dart';
 import 'package:rem_card/utils/toast_util.dart';
 
@@ -50,6 +51,8 @@ class OverlayController extends GetxController {
 
   final cardCountMapRx = Map.from(initCardCount).obs;
 
+  Map<String, Map<String, dynamic>> lastPlayedCards = {};
+
   // 添加存储各家出牌信息的变量
   final RxList<String> leftPlayedCards = <String>[].obs; // 上家
   final RxList<String> rightPlayedCards = <String>[].obs; // 下家
@@ -64,9 +67,9 @@ class OverlayController extends GetxController {
   void toggleOverlay() {
     isVisible.value = !isVisible.value;
     if (isVisible.value) {
-      FlutterOverlayWindow.resizeOverlay(WindowSize.matchParent, 50, false);
+      FlutterOverlayWindow.resizeOverlay(WindowSize.matchParent, 55, false);
     } else {
-      FlutterOverlayWindow.resizeOverlay(50, 50, false);
+      FlutterOverlayWindow.resizeOverlay(55, 55, false);
     }
   }
 
@@ -76,6 +79,12 @@ class OverlayController extends GetxController {
   }
 
   void init() {
+    lastPlayedCards = {
+      "my": {},
+      "up": {},
+      "left": {},
+      "right": {},
+    };
     cardCountMapRx.value = Map.from(initCardCount);
     leftPlayedCards.value = [];
     rightPlayedCards.value = [];
@@ -91,25 +100,57 @@ class OverlayController extends GetxController {
     cardCountMapRx.refresh();
   }
 
+  void addCardCount(String face, int count) {
+    cardCountMapRx[face] = cardCountMapRx[face]! + count;
+    cardCountMapRx.refresh();
+  }
+
   void _setupMessageListener() {
     FlutterOverlayWindow.overlayListener.listen((event) {
       if (event == null) return;
       try {
         final Map<String, dynamic> message = event as Map<String, dynamic>;
-        if (message['type'] == 'card_update') {
+
+        if (message['type'] == 'update_card') {
+          final cardType = message['cardType'] as String;
           final Map<String, dynamic> data =
               message['data'] as Map<String, dynamic>;
+          if (cardType == 'left') {
+            leftPlayedCards.removeLast();
+          } else if (cardType == 'right') {
+            rightPlayedCards.removeLast();
+          } else if (cardType == 'up') {
+            upPlayedCards.removeLast();
+          }
           data.forEach((key, value) {
-            updateCardCount(key, value as int);
+            addCardCount(key, value as int);
           });
+
+          data.forEach((key, value) {
+            subtractCardCount(key, value as int);
+          });
+          StringBuffer result = StringBuffer();
+          data.forEach((key, value) {
+            for (int i = 0; i < value; i++) {
+              result.write(key);
+            }
+          });
+          String concatenatedString = result.toString();
+          if (cardType == 'left') {
+            leftPlayedCards.add(concatenatedString);
+          } else if (cardType == 'right') {
+            rightPlayedCards.add(concatenatedString);
+          } else if (cardType == 'up') {
+            upPlayedCards.add(concatenatedString);
+          }
         }
         if (message['type'] == 'subtract_card') {
+          final cardType = message['cardType'] as String;
           final Map<String, dynamic> data =
               message['data'] as Map<String, dynamic>;
           data.forEach((key, value) {
             subtractCardCount(key, value as int);
           });
-          final String cardType = message['cardType'] as String;
           StringBuffer result = StringBuffer();
           data.forEach((key, value) {
             for (int i = 0; i < value; i++) {
@@ -151,7 +192,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
       child: GestureDetector(
         onTap: controller.toggleOverlay,
         child: Container(
-          width: 50,
+          width: 55,
           decoration: const BoxDecoration(
             color: Color(0xCC1B9D89),
           ),
@@ -181,7 +222,7 @@ class _OverlayWindowState extends State<OverlayWindow> {
             GestureDetector(
               onTap: controller.toggleOverlay,
               child: Container(
-                width: 50,
+                width: 55,
                 decoration: const BoxDecoration(
                   color: Color(0xCC1B9D89),
                 ),
@@ -343,13 +384,16 @@ class _HomePageState extends State<HomePage> {
   final List<String> resultList = [];
   bool isGameStart = false;
   String myString = "";
-  String upString = "";
-  String downString = "";
   String leftString = "";
   String rightString = "";
+  String downString = "";
+  String upString = "";
   final screenShot = Rxn<Uint8List>();
   Timer? _captureTimer;
   int recognizerLock = 0;
+  String previousJsonResult = "";
+  bool process = false;
+
   @override
   void initState() {
     super.initState();
@@ -364,6 +408,15 @@ class _HomePageState extends State<HomePage> {
     ScreenCapturePlugin.stopScreenCapture();
     screenShot.value = null;
     super.dispose();
+  }
+
+  void init() {
+    isGameStart = false;
+    myString = "";
+    leftString = "";
+    rightString = "";
+    upString = "";
+    downString = "";
   }
 
   Future<void> _initRecognizer() async {
@@ -437,47 +490,72 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  String addTwoResult(String result1, String result2) {
+    final result1Json = jsonDecode(result1);
+    final result2Json = jsonDecode(result2);
+    if (result1Json['left'].length < result2Json['left']!.length) {
+      result1Json['left'] = result2Json['left'];
+    }
+    if (result1Json['right'].length < result2Json['right']!.length) {
+      result1Json['right'] = result2Json['right'];
+    }
+    if (result1Json['up'].length < result2Json['up']!.length) {
+      result1Json['up'] = result2Json['up'];
+    }
+    if (result1Json['down'].length < result2Json['down']!.length) {
+      result1Json['down'] = result2Json['down'];
+    }
+    return jsonEncode(result1Json);
+  }
+
   void _parseResult(String result) {
     if (result.isEmpty) {
       return;
     }
     try {
       final jsonResult = jsonDecode(result);
-      if (myString.isEmpty &&
-          jsonResult['my'].isNotEmpty &&
-          jsonResult['my'].length > 24) {
-        print("gameStart");
-        myString = jsonResult['my'];
-        IsolateUtil.subtractCardUpdate(myString, "my");
-        isGameStart = true;
+      if (jsonResult['my']!.isNotEmpty) {
+        if (myString.isEmpty && jsonResult['my']!.length > 24 ||
+            jsonResult['my']!.length > myString.length) {
+          init();
+          resultList.clear();
+          myString = jsonResult['my']!;
+          IsolateUtil.initCardCount().then((value) {
+            IsolateUtil.subtractCard(myString, "my");
+            isGameStart = true;
+          });
+          print("gameStart");
+        }
       }
+
       if (!isGameStart) {
         return;
       }
-      if (jsonResult['my'].isEmpty && myString.isNotEmpty) {
-        myString = "";
-        isGameStart = false;
+      if (jsonResult['my']!.isEmpty && myString.isNotEmpty) {
+        init();
         IsolateUtil.initCardCount();
         print("gameEnd");
       }
-      if (jsonResult['up'].isNotEmpty && upString != jsonResult['up']) {
-        upString = jsonResult['up'];
-        IsolateUtil.subtractCardUpdate(upString, "up");
-      } else if (jsonResult['down'].isNotEmpty &&
-          downString != jsonResult['down']) {
-        downString = jsonResult['down'];
-        IsolateUtil.subtractCardUpdate(downString, "down");
-      } else if (jsonResult['left'].isNotEmpty &&
-          leftString != jsonResult['left']) {
-        leftString = jsonResult['left'];
-        IsolateUtil.subtractCardUpdate(leftString, "left");
-      } else if (jsonResult['right'].isNotEmpty &&
-          rightString != jsonResult['right']) {
-        rightString = jsonResult['right'];
-        IsolateUtil.subtractCardUpdate(rightString, "right");
+      if (jsonResult['up']!.isNotEmpty &&
+          upString.length < jsonResult['up']!.length) {
+        IsolateUtil.subtractCard(jsonResult['up']!, "up");
       }
+      if (jsonResult['down']!.isNotEmpty &&
+          downString.length < jsonResult['down']!.length) {}
+      if (jsonResult['left']!.isNotEmpty &&
+          leftString.length < jsonResult['left']!.length) {
+        IsolateUtil.subtractCard(jsonResult['left']!, "left");
+      }
+      if (jsonResult['right']!.isNotEmpty &&
+          rightString.length < jsonResult['right']!.length) {
+        IsolateUtil.subtractCard(jsonResult['right']!, "right");
+      }
+      upString = jsonResult['up']!;
+      downString = jsonResult['down']!;
+      leftString = jsonResult['left']!;
+      rightString = jsonResult['right']!;
     } catch (e) {
-      print('解析结果失败: $e');
+      throw Exception(e);
     }
   }
 
@@ -488,178 +566,205 @@ class _HomePageState extends State<HomePage> {
       ScreenCapturePlugin.stopScreenCapture();
       screenShot.value = null;
       isOverlayActive.value = false;
-
+      unawaited(_saveAndCompressFiles());
+      
+    } else {
       try {
-        // 使用应用专属目录
-        final directory = await getExternalStorageDirectory();
-        if (directory == null) {
-          print('无法获取存储目录');
+        final userController = Get.find<UserController>();
+        // 检查是否登录
+        if (!userController.isLoggedIn) {
+          ToastUtil.error('请先登录');
           return;
         }
-        final remCardDir = Directory('${directory.path}/rem_card');
-        if (!await remCardDir.exists()) {
-          await remCardDir.create(recursive: true);
+
+        // 检查会员是否到期
+        final now = DateTime.now();
+        final vipExpireDate = userController.vipExpireDate;
+        if (vipExpireDate == null || vipExpireDate.isBefore(now)) {
+          ToastUtil.error('您的会员已到期，请续费');
+          return;
         }
 
-        // 保存结果到文件
-        if (resultList.isNotEmpty) {
-          final file = File(
-              '${remCardDir.path}/card_records_${DateTime.now().millisecondsSinceEpoch}.json');
-          await file.writeAsString(
-              jsonEncode({
-                'records': resultList,
-                'timestamp': DateTime.now().toIso8601String(),
-              }),
-              mode: FileMode.writeOnly);
-          resultList.clear();
-
-          print('保存记录成功' + file.path);
-        }
-
-        // 压缩记录和截图文件夹
-        try {
-          final timestamp = DateTime.now().millisecondsSinceEpoch;
-          final zipFilePath =
-              '${directory.path}/rem_card_backup_$timestamp.zip';
-
-          // 创建一个ZipFileEncoder
-          final zipEncoder = ZipFileEncoder();
-          zipEncoder.create(zipFilePath);
-
-          // 添加记录文件夹
-          final recordsDir = Directory('${remCardDir.path}');
-          if (await recordsDir.exists()) {
-            // 获取记录文件夹中的所有文件
-            final recordFiles = await recordsDir
-                .list(recursive: true)
-                .where((entity) => entity is File)
-                .map((entity) => entity as File)
-                .toList();
-
-            // 添加记录文件到zip
-            for (final file in recordFiles) {
-              final relativePath =
-                  file.path.substring(recordsDir.path.length + 1);
-              zipEncoder.addFile(file, relativePath);
-            }
-          }
-
-          // 添加截图文件夹
-          final screenshotsDir = Directory('${remCardDir.path}/screenshots');
-          if (await screenshotsDir.exists()) {
-            // 获取截图文件夹中的所有文件
-            final screenshotFiles = await screenshotsDir
-                .list(recursive: true)
-                .where((entity) => entity is File)
-                .map((entity) => entity as File)
-                .toList();
-
-            // 添加截图文件到zip
-            for (final file in screenshotFiles) {
-              final relativePath =
-                  'screenshots/${file.path.substring(screenshotsDir.path.length + 1)}';
-              zipEncoder.addFile(file, relativePath);
-            }
-          }
-
-          // 完成压缩
-          await zipEncoder.close();
-
-          ToastUtil.success('备份文件已保存到: $zipFilePath');
-          print('备份文件已保存到: $zipFilePath');
-          await Fluwx().share(WeChatShareFileModel(
-            WeChatFile.file(File(zipFilePath), suffix: 'zip'),
-            title: '好记性导出文件.zip',
-            description: '好记性导出文件',
-          ));
-        } catch (e) {
-          print('压缩文件失败: $e');
-          ToastUtil.error('压缩文件失败: $e');
-        }
-      } catch (e) {
-        print('保存记录失败: $e');
-      }
-    } else {
-      final userController = Get.find<UserController>();
-
-      // 检查是否登录
-      if (!userController.isLoggedIn) {
-        ToastUtil.error('请先登录');
-        return;
-      }
-
-      // 检查会员是否到期
-      final now = DateTime.now();
-      final vipExpireDate = userController.vipExpireDate;
-      if (vipExpireDate == null || vipExpireDate.isBefore(now)) {
-        ToastUtil.error('您的会员已到期，请续费');
-        return;
-      }
-
-      // 检查存储权限
-      if (Platform.isAndroid) {
         // 检查存储权限
-        final storageStatus = await Permission.storage.status;
-
-        if (!storageStatus.isGranted) {
-          final result = await Permission.storage.request();
-          if (!result.isGranted) {
+        if (Platform.isAndroid) {
+          // 检查存储权限
+          if (!await _checkAndRequestStoragePermissions()) {
             ToastUtil.error('需要存储权限才能保存记录');
             return;
           }
         }
-      }
+        if (!await FlutterOverlayWindow.isPermissionGranted()) {
+          await FlutterOverlayWindow.requestPermission();
+        }
+        final directory = await getExternalStorageDirectory();
+        if (directory == null) {
+          throw Exception('无法获取存储目录');
+        }
+        final remCardDir = Directory('${directory.path}/rem_card');
+        if (await remCardDir.exists()) {
+          await remCardDir.delete(recursive: true);
+        }
+        var started = await ScreenCapturePlugin.startScreenCapture(
+          interval: 0.5,
+          onCapture: (imageBytes) async {
+            try {
+              String? result = await FlutterImageCardInfo.recognizeImage(
+                  imageBytes, recognizerLock);
+              final directory = await getExternalStorageDirectory();
+              if (directory == null) {
+                throw Exception('无法获取存储目录，请同意存储权限');
+              }
+              final remCardDir =
+                  Directory('${directory.path}/rem_card/screenshots');
+              if (!await remCardDir.exists()) {
+                await remCardDir.create(recursive: true);
+              }
+              final timestamp = DateTime.now().millisecondsSinceEpoch;
+              final file = File('${remCardDir.path}/screenshot_$timestamp.png');
+              await file.writeAsBytes(imageBytes);
+              resultList.add("${result}:screenshot_${timestamp}.png" ?? "");
 
-      if (!await FlutterOverlayWindow.isPermissionGranted()) {
-        await FlutterOverlayWindow.requestPermission();
+              if (result == null || result.isEmpty) {
+                return;
+              }
+              if (!process) {
+                previousJsonResult = result;
+                process = true;
+              }
+              var parsedResult = addTwoResult(previousJsonResult, result);
+              process = false;
+              print("result: $parsedResult");
+              _parseResult(parsedResult);
+            } catch (e) {
+              // Save error log to file
+              final directory = await getExternalStorageDirectory();
+              if (directory != null) {
+                final remCardDir = Directory('${directory.path}/rem_card');
+                if (!await remCardDir.exists()) {
+                  await remCardDir.create(recursive: true);
+                }
+                final logFile = File('${remCardDir.path}/error_log.txt');
+                final timestamp = DateTime.now().toIso8601String();
+                // Get stack trace and write to log file
+                final stackTrace = '$e\n${StackTrace.current}';
+                await logFile.writeAsString(
+                  '$timestamp - 启动失败: $stackTrace',
+                  mode: FileMode.append,
+                );
+              }
+              ToastUtil.error(
+                  '截图失败 ${StackTrace.current}，请点击我的 导出测试数据 发送给开发人员');
+              _captureTimer?.cancel();
+              FlutterOverlayWindow.closeOverlay();
+              ScreenCapturePlugin.stopScreenCapture();
+              screenShot.value = null;
+              isOverlayActive.value = false;
+            }
+          },
+        );
+        if (started) {
+          await FlutterOverlayWindow.showOverlay(
+            overlayTitle: "好记性",
+            overlayContent: "展示记牌器",
+            enableDrag: false,
+            positionGravity: PositionGravity.left,
+            startPosition: const OverlayPosition(0, 0),
+            alignment: OverlayAlignment.bottomLeft,
+            visibility: NotificationVisibility.visibilityPublic,
+            height: 138,
+          );
+          isOverlayActive.value = true;
+          IsolateUtil.initCardCount();
+        }
+      } catch (e) {
+        // Save error log to file
+        final directory = await getExternalStorageDirectory();
+        if (directory != null) {
+          final remCardDir = Directory('${directory.path}/rem_card');
+          if (!await remCardDir.exists()) {
+            await remCardDir.create(recursive: true);
+          }
+          final logFile = File('${remCardDir.path}/error_log.txt');
+          final timestamp = DateTime.now().toIso8601String();
+          // Get stack trace and write to log file
+          final stackTrace = '$e\n${StackTrace.current}';
+          await logFile.writeAsString(
+            '$timestamp - 启动失败: $stackTrace',
+            mode: FileMode.append,
+          );
+        }
+        ToastUtil.error('启动失败 ${StackTrace.current}，请点击我的 导出测试数据 发送给开发人员');
       }
+    }
+  }
+
+  // 新增异步保存和压缩文件的方法
+  Future<void> _saveAndCompressFiles() async {
+    try {
+      // 使用应用专属目录
       final directory = await getExternalStorageDirectory();
       if (directory == null) {
         print('无法获取存储目录');
         return;
       }
       final remCardDir = Directory('${directory.path}/rem_card');
-      if (await remCardDir.exists()) {
-        await remCardDir.delete(recursive: true);
+      if (!await remCardDir.exists()) {
+        await remCardDir.create(recursive: true);
       }
-      var started = await ScreenCapturePlugin.startScreenCapture(
-        interval: 0.5,
-        onCapture: (imageBytes) async {
-          String? result = await FlutterImageCardInfo.recognizeImage(
-              imageBytes, recognizerLock);
-          // print("result: $result");
-          final directory = await getExternalStorageDirectory();
-          if (directory == null) {
-            ToastUtil.error('无法获取存储目录，请同意存储权限');
-            return;
-          }
-          final remCardDir =
-              Directory('${directory.path}/rem_card/screenshots');
-          if (!await remCardDir.exists()) {
-            await remCardDir.create(recursive: true);
-          }
-          final timestamp = DateTime.now().millisecondsSinceEpoch;
-          final file = File('${remCardDir.path}/screenshot_$timestamp.png');
-          await file.writeAsBytes(imageBytes);
-          resultList.add(result ?? "");
-          _parseResult(result ?? "");
-        },
-      );
-      if (started) {
-        await FlutterOverlayWindow.showOverlay(
-          overlayTitle: "好记性",
-          overlayContent: "展示记牌器",
-          enableDrag: false,
-          positionGravity: PositionGravity.left,
-          startPosition: const OverlayPosition(0, 0),
-          alignment: OverlayAlignment.bottomLeft,
-          visibility: NotificationVisibility.visibilityPublic,
-          height: 138,
-        );
-        isOverlayActive.value = true;
-        IsolateUtil.initCardCount();
+
+      // 保存结果到文件
+      if (resultList.isNotEmpty) {
+        final file = File(
+            '${remCardDir.path}/card_records_${DateTime.now().millisecondsSinceEpoch}.json');
+        await file.writeAsString(
+            jsonEncode({
+              'records': resultList,
+              'timestamp': DateTime.now().toIso8601String(),
+            }),
+            mode: FileMode.writeOnly);
+        resultList.clear();
+        ToastUtil.success('保存记录成功，请在【我的】-【导出测试数据】查看');
+        print('保存记录成功' + file.path);
+      }
+    } catch (e) {
+      print('保存记录失败: $e');
+      ToastUtil.error('保存记录失败: $e');
+    }
+  }
+
+  // Check and request storage permissions based on Android version
+  Future<bool> _checkAndRequestStoragePermissions() async {
+    if (Platform.isAndroid) {
+      if (await _isAndroid11OrHigher()) {
+        // For Android 11 and above, request MANAGE_EXTERNAL_STORAGE permission
+        final status = await Permission.manageExternalStorage.status;
+        if (status.isDenied) {
+          final result = await Permission.manageExternalStorage.request();
+          return result.isGranted;
+        }
+        return status.isGranted;
+      } else {
+        // For Android 10 and below, use legacy storage permissions
+        final storageStatus = await Permission.storage.status;
+        if (storageStatus.isDenied) {
+          final result = await Permission.storage.request();
+          return result.isGranted;
+        }
+        return storageStatus.isGranted;
       }
     }
+    return true;
+  }
+
+  // Helper method to check Android version
+  Future<bool> _isAndroid11OrHigher() async {
+    if (Platform.isAndroid) {
+      final deviceInfo = DeviceInfoPlugin();
+      final androidInfo = await deviceInfo.androidInfo;
+      print("androidInfo: ${androidInfo.version.sdkInt}");
+      return androidInfo.version.sdkInt >= 30; // Android 11 is API level 30
+    }
+    return false;
   }
 
   @override

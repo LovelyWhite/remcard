@@ -57,6 +57,29 @@ class ScreenCapturePlugin: FlutterPlugin, MethodCallHandler, ActivityAware, Plug
 
   private val SCREEN_CAPTURE_REQUEST_CODE = 1000
 
+  // MediaProjection callback
+  private val mediaProjectionCallback = object : MediaProjection.Callback() {
+    override fun onStop() {
+      super.onStop()
+      // 停止捕获并释放资源
+      if (isCapturing) {
+        stopScreenCapture(object : MethodChannel.Result {
+          override fun success(result: Any?) {
+            // 处理成功
+          }
+          
+          override fun error(code: String, message: String?, details: Any?) {
+            // 处理错误
+          }
+          
+          override fun notImplemented() {
+            // 处理未实现
+          }
+        })
+      }
+    }
+  }
+
   override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
     channel = MethodChannel(flutterPluginBinding.binaryMessenger, "screen_capture_plugin")
     channel.setMethodCallHandler(this)
@@ -138,6 +161,9 @@ class ScreenCapturePlugin: FlutterPlugin, MethodCallHandler, ActivityAware, Plug
 
     val mediaProjectionManager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
     mediaProjection = mediaProjectionManager.getMediaProjection(Activity.RESULT_OK, screenCaptureIntent!!)
+
+    // 在创建 VirtualDisplay 之前注册 callback
+    mediaProjection?.registerCallback(mediaProjectionCallback, null)
 
     // 创建ImageReader时使用正确的宽高
     imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2)
@@ -228,6 +254,9 @@ class ScreenCapturePlugin: FlutterPlugin, MethodCallHandler, ActivityAware, Plug
     captureThread?.quit()
     virtualDisplay?.release()
     imageReader?.close()
+    
+    // 取消注册 callback
+    mediaProjection?.unregisterCallback(mediaProjectionCallback)
     mediaProjection?.stop()
     
     mediaProjection = null

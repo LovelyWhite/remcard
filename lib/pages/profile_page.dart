@@ -1,7 +1,11 @@
+import 'dart:io';
+
+import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../controllers/user_controller.dart';
 import '../services/auth_service.dart';
@@ -387,6 +391,152 @@ class ProfilePage extends StatelessWidget {
               ToastUtil.error('无法打开链接');
             }
           }),
+          _buildMenuItem('导出测试数据', Icons.file_present_outlined, () async {
+            // Show progress dialog
+            final progress = 0.0.obs;
+            final currentFile = ''.obs;
+
+            Get.dialog(
+              WillPopScope(
+                onWillPop: () async => false,
+                child: Obx(() => AlertDialog(
+                      title: const Text(
+                        '导出中，请不要离开应用',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.bold),
+                      ),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          LinearProgressIndicator(
+                            value: progress.value,
+                            backgroundColor: Colors.grey[200],
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                                Color(0xFF1B9D89)),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            '${(progress.value * 100).toStringAsFixed(1)}%',
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                          if (currentFile.value.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              '正在处理: ${currentFile.value}',
+                              style: const TextStyle(
+                                  fontSize: 12, color: Colors.grey),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ],
+                      ),
+                    )),
+              ),
+              barrierDismissible: false,
+            );
+
+            // Get storage directory
+            final directory = await getExternalStorageDirectory();
+            if (directory == null) {
+              Get.back(); // Close progress dialog
+              ToastUtil.error('无法获取存储目录');
+              return;
+            }
+
+            final remCardDir = Directory('${directory.path}/rem_card');
+            if (!await remCardDir.exists()) {
+              await remCardDir.create(recursive: true);
+            }
+
+            try {
+              final timestamp = DateTime.now().millisecondsSinceEpoch;
+              var zipFilePath =
+                  '${directory.path}/v1.0.8rem_card_backup_$timestamp.zip';
+
+              // Create ZipFileEncoder
+              final zipEncoder = ZipFileEncoder();
+              zipEncoder.create(zipFilePath);
+
+              // Process records directory
+              final recordsDir = Directory('${remCardDir.path}');
+              if (await recordsDir.exists()) {
+                final recordFiles = await recordsDir
+                    .list(recursive: true)
+                    .where((entity) => entity is File)
+                    .map((entity) => entity as File)
+                    .toList();
+
+                final totalFiles = recordFiles.length;
+                var processedFiles = 0;
+
+                // Add record files to zip
+                for (final file in recordFiles) {
+                  currentFile.value = file.path.split('/').last;
+                  final relativePath =
+                      file.path.substring(recordsDir.path.length + 1);
+                  await zipEncoder.addFile(file, relativePath);
+                  processedFiles++;
+                  progress.value = processedFiles /
+                      (totalFiles * 2); // Half progress for records
+                }
+              }
+
+              // Process screenshots directory
+              final screenshotsDir =
+                  Directory('${remCardDir.path}/screenshots');
+              if (await screenshotsDir.exists()) {
+                final screenshotFiles = await screenshotsDir
+                    .list(recursive: true)
+                    .where((entity) => entity is File)
+                    .map((entity) => entity as File)
+                    .toList();
+
+                final totalFiles = screenshotFiles.length;
+                var processedFiles = 0;
+
+                // Add screenshot files to zip
+                for (final file in screenshotFiles) {
+                  currentFile.value =
+                      'screenshots/${file.path.split('/').last}';
+                  final relativePath =
+                      'screenshots/${file.path.substring(screenshotsDir.path.length + 1)}';
+                  await zipEncoder.addFile(file, relativePath);
+                  processedFiles++;
+                  progress.value = 0.5 +
+                      (processedFiles /
+                          (totalFiles *
+                              2)); // Second half progress for screenshots
+                }
+              }
+
+              // Complete compression
+              await zipEncoder.close();
+              Get.back(); // Close progress dialog
+              final index = zipFilePath.indexOf("/Android");
+              if (index != -1) {
+                zipFilePath = zipFilePath.substring(index);
+              }
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text('备份文件已保存到: $zipFilePath',
+                      style:
+                          TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text('确定'),
+                    ),
+                  ],
+                ),
+              );
+            } catch (e) {
+              Get.back(); // Close progress dialog
+              print('压缩文件失败: $e');
+              ToastUtil.error('压缩文件失败');
+            }
+          }),
           _buildMenuItem('联系客服', Icons.headset_mic_outlined, () {
             showDialog(
               context: context,
@@ -525,6 +675,7 @@ class ProfilePage extends StatelessWidget {
               ),
             );
           }),
+          _buildMenuItem('版本号 v1.0.8', Icons.info_outlined, () async {}),
           Obx(() {
             if (userController.isLoggedIn) {
               return _buildMenuItem('退出登录', Icons.exit_to_app, _handleLogout);

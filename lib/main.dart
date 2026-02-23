@@ -10,6 +10,8 @@ import 'pages/profile_page.dart';
 import 'controllers/user_controller.dart';
 import 'package:flutter/services.dart';
 import 'controllers/recharge_controller.dart';
+import 'dart:async';
+import 'package:rem_card/utils/error_util.dart';
 
 // 添加卡牌数据模型
 class CardInfo {
@@ -44,13 +46,28 @@ void overlayMain() {
 }
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
-  Get.put(MainPageController()); // 初始化 MainPageController
-  Get.put(UserController()); // 初始化 UserController
-  _initFluwx();
-  // 初始化微信支付回调管理器
-  WechatPaymentManager().init();
-  runApp(const MyApp());
+  // 设置全局错误处理
+  FlutterError.onError = (FlutterErrorDetails details) {
+    // 获取 widget build 过程中出现的异常错误
+    ErrorUtil.reportErrorAndLog(details);
+  };
+
+  runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+      Get.put(MainPageController()); // 初始化 MainPageController
+      Get.put(UserController()); // 初始化 UserController
+      _initFluwx();
+      // 初始化微信支付回调管理器
+      WechatPaymentManager().init();
+
+      runApp(const MyApp());
+    },
+    (error, stackTrace) {
+      // 捕获未被catch的异常
+      ErrorUtil.reportErrorAndLog(ErrorUtil.makeDetails(error, stackTrace));
+    },
+  );
 }
 
 class MyApp extends StatelessWidget {

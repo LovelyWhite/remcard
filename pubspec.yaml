@@ -32,6 +32,7 @@ dependencies:
     sdk: flutter
   get: 4.6.6
   permission_handler: 11.3.0
+  device_info_plus: ^9.1.2
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: 1.0.8
@@ -45,7 +46,7 @@ dependencies:
   screen_capture_plugin:
     path: screen_capture_plugin
   path_provider: 2.1.5
-  fluwx: ^5.4.1
+  fluwx: 5.4.1
   tobias: 5.1.1
   fluttertoast: ^8.2.12
   url_launcher: ^6.3.1
